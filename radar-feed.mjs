@@ -143,12 +143,13 @@ function mapEtimadTender(o) {
   let status = 'open';
   if (/ملغ|إلغاء|الغاء|cancel/i.test(statusName)) status = 'cancelled';
   else if (/ترسي|مرس|award/i.test(statusName)) status = 'awarded';
-  const activity = String(pick(o, ['tenderActivityName', 'activityName', 'tenderActivity']) || pick(o, ['tenderTypeName', 'typeName']) || '');
-  const tenderType = String(pick(o, ['tenderTypeName', 'typeName']) || '');
+  const clean = v => String(v || '').replace(/\s+/g, ' ').trim();
+  const activity = clean(pick(o, ['tenderActivityName', 'activityName', 'tenderActivity']) || pick(o, ['tenderTypeName', 'typeName']));
+  const tenderType = clean(pick(o, ['tenderTypeName', 'typeName']));
   return {
     tenderNo: String(pick(o, ['referenceNumber', 'tenderNumber', 'refNumber']) || ''),
-    title: String(pick(o, ['tenderName', 'name', 'tenderTitle']) || ''),
-    agency: String(pick(o, ['agencyName', 'agency', 'governmentAgencyName', 'branchName']) || ''),
+    title: clean(pick(o, ['tenderName', 'name', 'tenderTitle'])),
+    agency: clean(pick(o, ['agencyName', 'agency', 'governmentAgencyName', 'branchName'])),
     activity,
     tenderType,
     pubDate: isoDate(pick(o, ['submitionDate', 'submissionDate', 'publishDate', 'createdDate', 'tenderPublishDate'])),
@@ -158,7 +159,7 @@ function mapEtimadTender(o) {
     statusName,
     winner: '',
     awardValue: null,
-    _sid: String(pick(o, ['tenderIdString', 'tenderIdStr', 'sTenderId', 'tenderId', 'id']) || ''),
+    _sid: String(pick(o, ['tenderIdString', 'tenderIdStr', 'sTenderId', 'tenderId', 'id']) || '').trim().replace(/ /g, '+'),
     _opening: isoDate(pick(o, ['offersOpeningDate', 'openingDate']))
   };
 }
@@ -232,7 +233,8 @@ function parseAward(html) {
 }
 async function fetchAwards(cfg, tenders, cache, log2) {
   const today = new Date().toISOString().slice(0, 10);
-  const due = tenders.filter(t => t._sid && t.status !== 'cancelled' && !cache[t._sid]?.winner &&
+  const recheck = c => !c || c.error || (!c.winner && Date.now() - Date.parse(c.checkedAt || 0) > 3 * 86400000) || c.v !== 2;
+  const due = tenders.filter(t => t._sid && t.status !== 'cancelled' && recheck(cache[t._sid]) &&
     (t.status === 'awarded' || (t._opening && t._opening <= today) || (t.closeDate && t.closeDate <= today)));
   due.sort((a, b) => (b.closeDate || '').localeCompare(a.closeDate || ''));
   let done = 0, found = 0;
@@ -241,10 +243,11 @@ async function fetchAwards(cfg, tenders, cache, log2) {
     try {
       const html = await get(`${cfg.etimadBase}/Tender/GetAwardingResultsForVisitorViewComponenet?tenderIdStr=${encodeURIComponent(t._sid)}`, { referer: `${cfg.etimadBase}/Tender/DetailsForVisitor?STenderId=${encodeURIComponent(t._sid)}`, tries: 3 });
       const a = parseAward(html);
-      cache[t._sid] = { checkedAt: new Date().toISOString(), winner: a.winners.join(' / '), value: a.value, date: a.date };
+      cache[t._sid] = { v: 2, checkedAt: new Date().toISOString(), winner: a.winners.join(' / '), value: a.value, date: a.date };
       if (a.winners.length) found++;
     } catch (e) {
-      cache[t._sid] = { checkedAt: new Date().toISOString(), error: String(e.message || e) };
+      cache[t._sid] = { v: 2, checkedAt: new Date().toISOString(), error: String(e.message || e) };
+      if (/429/.test(String(e.message))) await sleep(30000);
     }
     done++;
     if (done % 100 === 0) log2(`نتائج الترسية: ${done}/${Math.min(due.length, cfg.awardLookupsPerRun)}، وُجد فائز في ${found}`);
