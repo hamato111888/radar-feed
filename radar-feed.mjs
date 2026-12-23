@@ -25,7 +25,8 @@ const DEFAULTS = {
   etimadMaxPages: 400,           // 400 × 24 = 9600 منافسة كحد أقصى في الدورة
   awardLookupsPerRun: 1500,      // حد أعلى لصفحات نتائج الترسية في الدورة (يُستكمل الباقي في الدورات التالية)
   requestDelayMs: 800,           // مهلة بين الطلبات احترامًا للخادم
-  maxRunMinutes: 60,             // ميزانية وقت الدورة: يتوقف ويحفظ قبلها مهما كان
+  maxRunMinutes: 60,
+  awardLookups: false,           // اعتماد لا يعرض اسم الفائز للزوار (صفحة النتائج تتطلب تسجيل دخول)؛ فعّلها إن توفر وصول رسمي             // ميزانية وقت الدورة: يتوقف ويحفظ قبلها مهما كان
   /* موقع تداول يحجب الطلبات الآلية (Access Denied)، فنقرأ إعلانات الشركات من خلاصات أخبار Google التي تنقلها عن تداول ومباشر وأرقام */
   announcementSources: [
     'https://news.google.com/rss/search?q=%D8%AA%D8%B9%D9%84%D9%86+%D8%AA%D8%B1%D8%B3%D9%8A%D8%A9&hl=ar&gl=SA&ceid=SA:ar',
@@ -37,8 +38,8 @@ const DEFAULTS = {
   ],
   /* قوائم اعتماد: كل المنافسات المنشورة خلال 3 أشهر، ثم المنافسات التي أُعلنت ترسيتها */
   etimadLists: [
-    { name: 'كل المنافسات', params: 'PublishDateId=5' },
-    { name: 'تم إعلان الترسية', params: 'TenderCategory=6&PublishDateId=5', awarded: true }
+    { name: 'تم إعلان الترسية', params: 'TenderCategory=6&PublishDateId=5', awarded: true },
+    { name: 'كل المنافسات', params: 'PublishDateId=5' }
   ],
   announcementKeywords: ['ترسية', 'توقيع عقد', 'توقيع اتفاقية', 'عقد', 'أمر شراء', 'تعميد', 'مشروع'],
   outFile: 'data/data.json',
@@ -454,7 +455,7 @@ async function runOnce(cfg) {
     report.etimadLists = [];
     const lists = cfg.etimadLists;
     for (let i = 0; i < lists.length; i++) {
-      const budget = cfg.maxRunMinutes * 0.45 * (i + 1) / lists.length;
+      const budget = cfg.maxRunMinutes * (cfg.awardLookups === false ? 0.85 : 0.45) * (i + 1) / lists.length;
       try {
         const { tenders: part, total } = await fetchEtimad(cfg, log, lists[i], budget);
         report.etimadLists.push({ name: lists[i].name, fetched: part.length, total });
@@ -473,7 +474,7 @@ async function runOnce(cfg) {
     const tot = report.etimadLists.map(x => x.total);
     if (tot.length > 1 && tot[0] != null && tot[0] === tot[1]) report.errors.push('تنبيه: قائمة «تم إعلان الترسية» أعادت نفس عدد كل المنافسات؛ قد يكون اسم فلتر TenderCategory تغيّر.');
     report.etimadListed = tenders.length;
-    const aw = await fetchAwards(cfg, tenders, awardCache, log, report);
+    const aw = cfg.awardLookups === false ? { checked: 0, found: 0, pending: 0, disabled: 'اعتماد لا يعرض اسم الفائز للزوار' } : await fetchAwards(cfg, tenders, awardCache, log, report);
     report.awards = aw;
     for (const t of tenders) {
       const c = t._sid ? awardCache[t._sid] : null;
