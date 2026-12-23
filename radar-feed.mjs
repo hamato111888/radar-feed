@@ -15,6 +15,8 @@ import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
+const T0 = Date.now();
+const elapsedMin = () => (Date.now() - T0) / 60000;
 
 /* ---------- الإعدادات (يمكن تغييرها في config.json بجانب الملف) ---------- */
 const DEFAULTS = {
@@ -22,8 +24,9 @@ const DEFAULTS = {
   etimadPageSize: 24,
   etimadMaxPages: 400,           // 400 × 24 = 9600 منافسة كحد أقصى في الدورة
   etimadPublishDateId: 5,        // 5 = كل التواريخ في واجهة الزوار
-  awardLookupsPerRun: 400,       // عدد صفحات نتائج الترسية المطلوبة في كل دورة
-  requestDelayMs: 1500,          // مهلة بين الطلبات احترامًا للخادم
+  awardLookupsPerRun: 1500,      // حد أعلى لصفحات نتائج الترسية في الدورة (يُستكمل الباقي في الدورات التالية)
+  requestDelayMs: 800,           // مهلة بين الطلبات احترامًا للخادم
+  maxRunMinutes: 60,             // ميزانية وقت الدورة: يتوقف ويحفظ قبلها مهما كان
   announcementSources: [
     'https://www.saudiexchange.sa/wps/portal/saudiexchange/newsandreports/issuer-news/issuer-announcements?locale=ar'
   ],
@@ -45,6 +48,7 @@ function loadConfig() {
   if (process.env.RADAR_MAX_PAGES) c.etimadMaxPages = +process.env.RADAR_MAX_PAGES;
   if (process.env.RADAR_DELAY_MS) c.requestDelayMs = +process.env.RADAR_DELAY_MS;
   if (process.env.RADAR_PORT) c.port = +process.env.RADAR_PORT;
+  if (process.env.RADAR_MAX_MINUTES) c.maxRunMinutes = +process.env.RADAR_MAX_MINUTES;
   return c;
 }
 
@@ -53,7 +57,7 @@ function log(...a) { console.log(new Date().toISOString(), '|', ...a); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 
-async function get(url, { json = false, referer, tries = 5, timeoutMs = 30000 } = {}) {
+async function get(url, { json = false, referer, tries = 4, timeoutMs = 25000 } = {}) {
   let lastErr;
   for (let attempt = 1; attempt <= tries; attempt++) {
     const ctl = new AbortController();
@@ -77,7 +81,7 @@ async function get(url, { json = false, referer, tries = 5, timeoutMs = 30000 } 
     } catch (e) {
       lastErr = e;
       if (e.fatal) break;
-      await sleep(Math.min(60000, 5000 * attempt));
+      await sleep(Math.min(30000, 5000 * attempt));
     } finally { clearTimeout(t); }
   }
   throw lastErr;
@@ -168,9 +172,10 @@ async function fetchEtimad(cfg, log2) {
     if (t != null) total = t;
     if (!items.length) break;
     for (const o of items) { const m = mapEtimadTender(o); if (m.title) out.push(m); }
-    if (page % 10 === 0) log2(`اعتماد: صفحة ${page}، ${out.length} منافسة${total ? ' من ' + total : ''}`);
+    if (page % 25 === 0) log2(`اعتماد: صفحة ${page}، ${out.length} منافسة${total ? ' من ' + total : ''}`);
     if (total && out.length >= total) break;
     if (items.length < cfg.etimadPageSize) break;
+    if (elapsedMin() > cfg.maxRunMinutes * 0.45) { log2(`اعتماد: توقف القائمة عند الصفحة ${page} لميزانية الوقت.`); break; }
     await sleep(cfg.requestDelayMs);
   }
   return { tenders: out, total };
@@ -232,6 +237,7 @@ async function fetchAwards(cfg, tenders, cache, log2) {
   due.sort((a, b) => (b.closeDate || '').localeCompare(a.closeDate || ''));
   let done = 0, found = 0;
   for (const t of due.slice(0, cfg.awardLookupsPerRun)) {
+    if (elapsedMin() > cfg.maxRunMinutes * 0.9) { log2('نتائج الترسية: توقف لميزانية الوقت، يُستكمل الباقي في الدورة القادمة.'); break; }
     try {
       const html = await get(`${cfg.etimadBase}/Tender/GetAwardingResultsForVisitorViewComponenet?tenderIdStr=${encodeURIComponent(t._sid)}`, { referer: `${cfg.etimadBase}/Tender/DetailsForVisitor?STenderId=${encodeURIComponent(t._sid)}`, tries: 3 });
       const a = parseAward(html);
@@ -241,7 +247,7 @@ async function fetchAwards(cfg, tenders, cache, log2) {
       cache[t._sid] = { checkedAt: new Date().toISOString(), error: String(e.message || e) };
     }
     done++;
-    if (done % 25 === 0) log2(`نتائج الترسية: ${done}/${Math.min(due.length, cfg.awardLookupsPerRun)}، وُجد فائز في ${found}`);
+    if (done % 100 === 0) log2(`نتائج الترسية: ${done}/${Math.min(due.length, cfg.awardLookupsPerRun)}، وُجد فائز في ${found}`);
     await sleep(cfg.requestDelayMs);
   }
   return { checked: done, found, pending: Math.max(0, due.length - done) };
