@@ -242,6 +242,22 @@ function parseAward(html) {
   res.winners = [...new Set(res.winners.map(w => w.trim()).filter(w => w && w.length > 1 && !/^[-—\d.,\s]+$/.test(w)))];
   return res;
 }
+/* جلسة زائر: نفتح صفحة التفاصيل كما يفعل المتصفح ونحتفظ بالكوكيز ورمز التحقق */
+async function visitorSession(cfg, t) {
+  const url = `${cfg.etimadBase}/Tender/DetailsForVisitor?STenderId=${encodeURIComponent(t._sid)}`;
+  const res = await fetch(url, { headers: { 'User-Agent': UA, 'Accept': 'text/html', 'Accept-Language': 'ar,en;q=0.8' }, redirect: 'follow' });
+  const html = await res.text();
+  const raw = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [res.headers.get('set-cookie') || ''];
+  const cookie = raw.filter(Boolean).map(c => c.split(';')[0]).join('; ');
+  const token = (html.match(/name="__RequestVerificationToken"[^>]*value="([^"]+)"/) || html.match(/value="([^"]+)"[^>]*name="__RequestVerificationToken"/) || [])[1] || '';
+  return { url, html, cookie, token };
+}
+async function getInSession(url, sess) {
+  const res = await fetch(url, { headers: { 'User-Agent': UA, 'Accept': '*/*', 'Accept-Language': 'ar,en;q=0.8', 'X-Requested-With': 'XMLHttpRequest',
+    Referer: sess.url, ...(sess.cookie ? { Cookie: sess.cookie } : {}), ...(sess.token ? { RequestVerificationToken: sess.token } : {}) } });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.text();
+}
 const ERROR_PAGE = /حدث خطأ غير متوقع|Error\s+clear\s+معلومات المورد/;
 function awardUrls(cfg, t) {
   const B = cfg.etimadBase, sid = encodeURIComponent(t._sid), num = encodeURIComponent(t._num || '');
@@ -258,7 +274,10 @@ async function discoverAwardEndpoints(cfg, t) {
   const found = new Set();
   try {
     const html = await get(`${cfg.etimadBase}/Tender/DetailsForVisitor?STenderId=${encodeURIComponent(t._sid)}`, { tries: 2 });
-    const grab = txt => { for (const m of txt.matchAll(/["'`](\/?[A-Za-z]+\/[A-Za-z]*(?:Award|ViewComponen)[A-Za-z]*[^"'`\s]*)["'`]/g)) found.add(m[1]); };
+    const grab = txt => {
+      for (const m of txt.matchAll(/["'`](\/?[A-Za-z]+\/[A-Za-z]*(?:Award|ViewComponen|Async)[A-Za-z]*[^"'`\s]*)["'`]/g)) found.add(m[1]);
+      for (const m of txt.matchAll(/[^\n;]{0,120}(?:tenderIdStr|Awarding|ViewComponenet)[^\n;]{0,120}/g)) found.add('snippet: ' + m[0].trim());
+    };
     grab(html);
     for (const src of [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1]).filter(x => !/jquery|bootstrap|cdn|googleapis/i.test(x)).slice(0, 10)) {
       try { grab(await get(new URL(src, cfg.etimadBase).toString(), { tries: 1 })); } catch (e) { /* تجاهل */ }
@@ -272,13 +291,15 @@ async function probeAwardEndpoint(cfg, tenders, report) {
   if (!sample.length) return null;
   report.awardDiscovery = await discoverAwardEndpoints(cfg, sample[0]);
   for (const t of sample) {
-    for (const c of awardUrls(cfg, t)) {
+    let sess = null;
+    try { sess = await visitorSession(cfg, t); report.awardProbe.push({ tenderNo: t.tenderNo, key: 'session', cookies: sess.cookie.split('; ').map(c => c.split('=')[0]), token: !!sess.token }); } catch (e) { report.awardProbe.push({ tenderNo: t.tenderNo, key: 'session', fail: String(e.message || e) }); }
+    for (const c of awardUrls(cfg, t).filter(x => x.key !== 'details')) {
       try {
-        const html = await get(c.url, { referer: `${cfg.etimadBase}/Tender/DetailsForVisitor?STenderId=${encodeURIComponent(t._sid)}`, tries: 2 });
+        const html = sess ? await getInSession(c.url, sess) : await get(c.url, { tries: 2 });
         const err = ERROR_PAGE.test(html);
         const a = err ? { winners: [] } : parseAward(html);
         report.awardProbe.push({ tenderNo: t.tenderNo, key: c.key, error: err, winners: a.winners, value: a.value ?? null, text: htmlText(html).slice(0, 500) });
-        if (!err && a.winners.length) return c.key;
+        if (!err && a.winners.length) return c.key + (sess ? '+session' : '');
       } catch (e) {
         report.awardProbe.push({ tenderNo: t.tenderNo, key: c.key, fail: String(e.message || e) });
       }
@@ -304,7 +325,9 @@ async function fetchAwards(cfg, tenders, cache, log2, report) {
   for (const t of due.slice(0, cfg.awardLookupsPerRun)) {
     if (elapsedMin() > cfg.maxRunMinutes * 0.9) { log2('نتائج الترسية: توقف لميزانية الوقت، يُستكمل الباقي في الدورة القادمة.'); break; }
     try {
-      const html = await get(awardUrls(cfg, t).find(c => c.key === key).url, { referer: `${cfg.etimadBase}/Tender/DetailsForVisitor?STenderId=${encodeURIComponent(t._sid)}`, tries: 3 });
+      const baseKey = key.replace('+session', '');
+      const u = awardUrls(cfg, t).find(c => c.key === baseKey).url;
+      const html = key.endsWith('+session') ? await getInSession(u, await visitorSession(cfg, t)) : await get(u, { tries: 3 });
       if (ERROR_PAGE.test(html)) throw new Error('صفحة خطأ من اعتماد');
       const a = parseAward(html);
       if (samples.length < 2 && (t._awardListed || a.winners.length)) samples.push({ tenderNo: t.tenderNo, winners: a.winners, value: a.value, html: htmlText(html).slice(0, 1200) });
