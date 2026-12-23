@@ -169,6 +169,7 @@ function mapEtimadTender(o) {
     statusName,
     winner: '',
     awardValue: null,
+    _num: String(pick(o, ['tenderId']) || ''),
     _sid: String(pick(o, ['tenderIdString', 'tenderIdStr', 'sTenderId', 'tenderId', 'id']) || '').trim().replace(/ /g, '+'),
     _opening: isoDate(pick(o, ['offersOpeningDate', 'openingDate']))
   };
@@ -241,18 +242,70 @@ function parseAward(html) {
   res.winners = [...new Set(res.winners.map(w => w.trim()).filter(w => w && w.length > 1 && !/^[-—\d.,\s]+$/.test(w)))];
   return res;
 }
-async function fetchAwards(cfg, tenders, cache, log2) {
+const ERROR_PAGE = /حدث خطأ غير متوقع|Error\s+clear\s+معلومات المورد/;
+function awardUrls(cfg, t) {
+  const B = cfg.etimadBase, sid = encodeURIComponent(t._sid), num = encodeURIComponent(t._num || '');
+  return [
+    { key: 'vc-tenderIdStr', url: `${B}/Tender/GetAwardingResultsForVisitorViewComponenet?tenderIdStr=${sid}` },
+    { key: 'vc-STenderId', url: `${B}/Tender/GetAwardingResultsForVisitorViewComponenet?STenderId=${sid}` },
+    { key: 'vc-tenderId', url: `${B}/Tender/GetAwardingResultsForVisitorViewComponenet?tenderId=${num}` },
+    { key: 'vc2-tenderIdStr', url: `${B}/Tender/GetAwardingResultsViewComponenet?tenderIdStr=${sid}` },
+    { key: 'announcement', url: `${B}/Tender/DetailsTenderAnnouncement?STenderId=${sid}` },
+    { key: 'details', url: `${B}/Tender/DetailsForVisitor?STenderId=${sid}` }
+  ];
+}
+async function discoverAwardEndpoints(cfg, t) {
+  const found = new Set();
+  try {
+    const html = await get(`${cfg.etimadBase}/Tender/DetailsForVisitor?STenderId=${encodeURIComponent(t._sid)}`, { tries: 2 });
+    const grab = txt => { for (const m of txt.matchAll(/["'`](\/?[A-Za-z]+\/[A-Za-z]*(?:Award|ViewComponen)[A-Za-z]*[^"'`\s]*)["'`]/g)) found.add(m[1]); };
+    grab(html);
+    for (const src of [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1]).filter(x => !/jquery|bootstrap|cdn|googleapis/i.test(x)).slice(0, 10)) {
+      try { grab(await get(new URL(src, cfg.etimadBase).toString(), { tries: 1 })); } catch (e) { /* تجاهل */ }
+    }
+  } catch (e) { found.add('خطأ: ' + (e.message || e)); }
+  return [...found].slice(0, 40);
+}
+async function probeAwardEndpoint(cfg, tenders, report) {
+  const sample = tenders.filter(t => t._awardListed && t._sid).slice(0, 3);
+  report.awardProbe = [];
+  if (!sample.length) return null;
+  report.awardDiscovery = await discoverAwardEndpoints(cfg, sample[0]);
+  for (const t of sample) {
+    for (const c of awardUrls(cfg, t)) {
+      try {
+        const html = await get(c.url, { referer: `${cfg.etimadBase}/Tender/DetailsForVisitor?STenderId=${encodeURIComponent(t._sid)}`, tries: 2 });
+        const err = ERROR_PAGE.test(html);
+        const a = err ? { winners: [] } : parseAward(html);
+        report.awardProbe.push({ tenderNo: t.tenderNo, key: c.key, error: err, winners: a.winners, value: a.value ?? null, text: htmlText(html).slice(0, 500) });
+        if (!err && a.winners.length) return c.key;
+      } catch (e) {
+        report.awardProbe.push({ tenderNo: t.tenderNo, key: c.key, fail: String(e.message || e) });
+      }
+      await sleep(cfg.requestDelayMs);
+    }
+  }
+  return null;
+}
+async function fetchAwards(cfg, tenders, cache, log2, report) {
+  const key = await probeAwardEndpoint(cfg, tenders, report);
+  report.awardEndpoint = key;
+  if (!key) {
+    log2('نتائج الترسية: لم يُعثر على صفحة نتائج تعمل؛ تفاصيل المحاولات في report.awardProbe.');
+    return { checked: 0, found: 0, pending: tenders.filter(t => t._awardListed).length, samples: [] };
+  }
+  log2('نتائج الترسية: الصيغة العاملة ' + key);
   const today = new Date().toISOString().slice(0, 10);
   const recheck = c => !c || c.error || (!c.winner && Date.now() - Date.parse(c.checkedAt || 0) > 3 * 86400000) || c.v !== 2;
-  const due = tenders.filter(t => t._sid && t.status !== 'cancelled' && recheck(cache[t._sid]) &&
-    (t.status === 'awarded' || (t._opening && t._opening <= today) || (t.closeDate && t.closeDate <= today)));
+  const due = tenders.filter(t => t._sid && t._awardListed && recheck(cache[t._sid]));
   due.sort((a, b) => (b._awardListed ? 1 : 0) - (a._awardListed ? 1 : 0) || (b.closeDate || '').localeCompare(a.closeDate || ''));
   const samples = [];
   let done = 0, found = 0;
   for (const t of due.slice(0, cfg.awardLookupsPerRun)) {
     if (elapsedMin() > cfg.maxRunMinutes * 0.9) { log2('نتائج الترسية: توقف لميزانية الوقت، يُستكمل الباقي في الدورة القادمة.'); break; }
     try {
-      const html = await get(`${cfg.etimadBase}/Tender/GetAwardingResultsForVisitorViewComponenet?tenderIdStr=${encodeURIComponent(t._sid)}`, { referer: `${cfg.etimadBase}/Tender/DetailsForVisitor?STenderId=${encodeURIComponent(t._sid)}`, tries: 3 });
+      const html = await get(awardUrls(cfg, t).find(c => c.key === key).url, { referer: `${cfg.etimadBase}/Tender/DetailsForVisitor?STenderId=${encodeURIComponent(t._sid)}`, tries: 3 });
+      if (ERROR_PAGE.test(html)) throw new Error('صفحة خطأ من اعتماد');
       const a = parseAward(html);
       if (samples.length < 2 && (t._awardListed || a.winners.length)) samples.push({ tenderNo: t.tenderNo, winners: a.winners, value: a.value, html: htmlText(html).slice(0, 1200) });
       cache[t._sid] = { v: 2, checkedAt: new Date().toISOString(), winner: a.winners.join(' / '), value: a.value, date: a.date };
@@ -397,7 +450,7 @@ async function runOnce(cfg) {
     const tot = report.etimadLists.map(x => x.total);
     if (tot.length > 1 && tot[0] != null && tot[0] === tot[1]) report.errors.push('تنبيه: قائمة «تم إعلان الترسية» أعادت نفس عدد كل المنافسات؛ قد يكون اسم فلتر TenderCategory تغيّر.');
     report.etimadListed = tenders.length;
-    const aw = await fetchAwards(cfg, tenders, awardCache, log);
+    const aw = await fetchAwards(cfg, tenders, awardCache, log, report);
     report.awards = aw;
     for (const t of tenders) {
       const c = t._sid ? awardCache[t._sid] : null;
@@ -424,12 +477,32 @@ async function runOnce(cfg) {
   for (const a of prev.announcements || []) aMap.set(hash(a.company + '|' + a.annDate + '|' + a.title), a);
   const ann = await fetchAnnouncements(cfg, log);
   report.errors.push(...ann.errors);
-  for (const a of ann.announcements) { a.lastSeen = today; aMap.set(hash(a.company + '|' + a.annDate + '|' + a.title), a); }
+  const normCo = x => String(x || '').replace(/[\u200e\u200f\u064B-\u065F"“”«»']/g, '').replace(/ی/g, 'ي').replace(/ک/g, 'ك').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/^شركة\s+/, '').replace(/\s+/g, ' ').trim();
+  const dupKey = a => normCo(a.company) + '|' + (a.value != null ? Math.round(a.value / 1e5) : normCo(a.title).slice(0, 50));
+  const seenDup = new Map();
+  for (const a of aMap.values()) seenDup.set(dupKey(a), a);
+  for (const a of ann.announcements) {
+    a.lastSeen = today;
+    const k = dupKey(a), ex = seenDup.get(k);
+    if (ex && (!ex.annDate || !a.annDate || Math.abs(Date.parse(ex.annDate) - Date.parse(a.annDate)) <= 5 * 86400000)) {
+      if (a.annDate && (!ex.annDate || a.annDate < ex.annDate)) ex.annDate = a.annDate;
+      if (!ex.counterparty && a.counterparty) ex.counterparty = a.counterparty;
+      ex.lastSeen = today;
+      continue;
+    }
+    seenDup.set(k, a);
+    aMap.set(hash(a.company + '|' + a.annDate + '|' + a.title), a);
+  }
   report.announcementsFound = ann.announcements.length;
 
   const cutoff = new Date(Date.now() - cfg.keepDays * 86400000).toISOString().slice(0, 10);
   const tenders = [...tMap.values()].filter(t => !t.lastSeen || t.lastSeen >= cutoff);
-  const announcements = [...aMap.values()].filter(a => !a.lastSeen || a.lastSeen >= cutoff);
+  const uniq = new Map();
+  for (const a of [...aMap.values()].sort((x, y) => String(x.annDate).localeCompare(String(y.annDate)))) {
+    const k = dupKey(a);
+    if (!uniq.has(k)) uniq.set(k, a);
+  }
+  const announcements = [...uniq.values()].filter(a => !a.lastSeen || a.lastSeen >= cutoff);
   for (const id of Object.keys(awardCache)) if ((awardCache[id].checkedAt || '') < cutoff) delete awardCache[id];
   report.finishedAt = new Date().toISOString();
   const data = { generatedAt: report.finishedAt, report, tenders, announcements, _awardCache: awardCache };
