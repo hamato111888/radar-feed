@@ -23,12 +23,22 @@ const DEFAULTS = {
   etimadBase: 'https://tenders.etimad.sa',
   etimadPageSize: 24,
   etimadMaxPages: 400,           // 400 × 24 = 9600 منافسة كحد أقصى في الدورة
-  etimadPublishDateId: 5,        // 5 = كل التواريخ في واجهة الزوار
   awardLookupsPerRun: 1500,      // حد أعلى لصفحات نتائج الترسية في الدورة (يُستكمل الباقي في الدورات التالية)
   requestDelayMs: 800,           // مهلة بين الطلبات احترامًا للخادم
   maxRunMinutes: 60,             // ميزانية وقت الدورة: يتوقف ويحفظ قبلها مهما كان
+  /* موقع تداول يحجب الطلبات الآلية (Access Denied)، فنقرأ إعلانات الشركات من خلاصات أخبار Google التي تنقلها عن تداول ومباشر وأرقام */
   announcementSources: [
-    'https://www.saudiexchange.sa/wps/portal/saudiexchange/newsandreports/issuer-news/issuer-announcements?locale=ar'
+    'https://news.google.com/rss/search?q=%D8%AA%D8%B9%D9%84%D9%86+%D8%AA%D8%B1%D8%B3%D9%8A%D8%A9&hl=ar&gl=SA&ceid=SA:ar',
+    'https://news.google.com/rss/search?q=%D8%AA%D8%B9%D9%84%D9%86+%D8%B9%D9%86+%D8%AA%D8%B1%D8%B3%D9%8A%D8%A9&hl=ar&gl=SA&ceid=SA:ar',
+    'https://news.google.com/rss/search?q=%D8%AA%D8%B9%D9%84%D9%86+%D8%AA%D9%88%D9%82%D9%8A%D8%B9+%D8%B9%D9%82%D8%AF&hl=ar&gl=SA&ceid=SA:ar',
+    'https://news.google.com/rss/search?q=%D8%AA%D8%B9%D9%84%D9%86+%D8%B9%D9%86+%D8%AA%D9%88%D9%82%D9%8A%D8%B9+%D8%B9%D9%82%D8%AF&hl=ar&gl=SA&ceid=SA:ar',
+    'https://news.google.com/rss/search?q=%D8%AA%D9%88%D9%82%D9%8A%D8%B9+%D8%A7%D8%AA%D9%81%D8%A7%D9%82%D9%8A%D8%A9+%D8%AA%D8%B9%D9%84%D9%86+%D8%B4%D8%B1%D9%83%D8%A9&hl=ar&gl=SA&ceid=SA:ar',
+    'https://news.google.com/rss/search?q=%D8%AA%D8%B1%D8%B3%D9%8A%D8%A9+%D9%85%D8%B4%D8%B1%D9%88%D8%B9+%D8%B9%D9%84%D9%89+%D8%B4%D8%B1%D9%83%D8%A9&hl=ar&gl=SA&ceid=SA:ar'
+  ],
+  /* قوائم اعتماد: كل المنافسات المنشورة خلال 3 أشهر، ثم المنافسات التي أُعلنت ترسيتها */
+  etimadLists: [
+    { name: 'كل المنافسات', params: 'PublishDateId=5' },
+    { name: 'تم إعلان الترسية', params: 'TenderCategory=6&PublishDateId=5', awarded: true }
   ],
   announcementKeywords: ['ترسية', 'توقيع عقد', 'توقيع اتفاقية', 'عقد', 'أمر شراء', 'تعميد', 'مشروع'],
   outFile: 'data/data.json',
@@ -163,20 +173,20 @@ function mapEtimadTender(o) {
     _opening: isoDate(pick(o, ['offersOpeningDate', 'openingDate']))
   };
 }
-async function fetchEtimad(cfg, log2) {
+async function fetchEtimad(cfg, log2, list, budgetMin) {
   const out = [];
   let total = null;
   for (let page = 1; page <= cfg.etimadMaxPages; page++) {
-    const url = `${cfg.etimadBase}/Tender/AllSupplierTendersForVisitorAsync?PublishDateId=${cfg.etimadPublishDateId}&PageSize=${cfg.etimadPageSize}&pageNumber=${page}`;
+    const url = `${cfg.etimadBase}/Tender/AllSupplierTendersForVisitorAsync?${list.params}&PageSize=${cfg.etimadPageSize}&pageNumber=${page}`;
     const resp = await get(url, { json: true, referer: cfg.etimadBase + '/Tender/AllTendersForVisitor' });
     const { items, total: t } = extractList(resp);
     if (t != null) total = t;
     if (!items.length) break;
-    for (const o of items) { const m = mapEtimadTender(o); if (m.title) out.push(m); }
-    if (page % 25 === 0) log2(`اعتماد: صفحة ${page}، ${out.length} منافسة${total ? ' من ' + total : ''}`);
+    for (const o of items) { const m = mapEtimadTender(o); if (!m.title) continue; if (list.awarded) { m.status = 'awarded'; m._awardListed = true; } out.push(m); }
+    if (page % 25 === 0) log2(`اعتماد [${list.name}]: صفحة ${page}، ${out.length} منافسة${total ? ' من ' + total : ''}`);
     if (total && out.length >= total) break;
     if (items.length < cfg.etimadPageSize) break;
-    if (elapsedMin() > cfg.maxRunMinutes * 0.45) { log2(`اعتماد: توقف القائمة عند الصفحة ${page} لميزانية الوقت.`); break; }
+    if (elapsedMin() > budgetMin) { log2(`اعتماد [${list.name}]: توقف عند الصفحة ${page} لميزانية الوقت.`); break; }
     await sleep(cfg.requestDelayMs);
   }
   return { tenders: out, total };
@@ -236,13 +246,15 @@ async function fetchAwards(cfg, tenders, cache, log2) {
   const recheck = c => !c || c.error || (!c.winner && Date.now() - Date.parse(c.checkedAt || 0) > 3 * 86400000) || c.v !== 2;
   const due = tenders.filter(t => t._sid && t.status !== 'cancelled' && recheck(cache[t._sid]) &&
     (t.status === 'awarded' || (t._opening && t._opening <= today) || (t.closeDate && t.closeDate <= today)));
-  due.sort((a, b) => (b.closeDate || '').localeCompare(a.closeDate || ''));
+  due.sort((a, b) => (b._awardListed ? 1 : 0) - (a._awardListed ? 1 : 0) || (b.closeDate || '').localeCompare(a.closeDate || ''));
+  const samples = [];
   let done = 0, found = 0;
   for (const t of due.slice(0, cfg.awardLookupsPerRun)) {
     if (elapsedMin() > cfg.maxRunMinutes * 0.9) { log2('نتائج الترسية: توقف لميزانية الوقت، يُستكمل الباقي في الدورة القادمة.'); break; }
     try {
       const html = await get(`${cfg.etimadBase}/Tender/GetAwardingResultsForVisitorViewComponenet?tenderIdStr=${encodeURIComponent(t._sid)}`, { referer: `${cfg.etimadBase}/Tender/DetailsForVisitor?STenderId=${encodeURIComponent(t._sid)}`, tries: 3 });
       const a = parseAward(html);
+      if (samples.length < 2 && (t._awardListed || a.winners.length)) samples.push({ tenderNo: t.tenderNo, winners: a.winners, value: a.value, html: htmlText(html).slice(0, 1200) });
       cache[t._sid] = { v: 2, checkedAt: new Date().toISOString(), winner: a.winners.join(' / '), value: a.value, date: a.date };
       if (a.winners.length) found++;
     } catch (e) {
@@ -253,7 +265,7 @@ async function fetchAwards(cfg, tenders, cache, log2) {
     if (done % 100 === 0) log2(`نتائج الترسية: ${done}/${Math.min(due.length, cfg.awardLookupsPerRun)}، وُجد فائز في ${found}`);
     await sleep(cfg.requestDelayMs);
   }
-  return { checked: done, found, pending: Math.max(0, due.length - done) };
+  return { checked: done, found, pending: Math.max(0, due.length - done), samples };
 }
 
 /* ---------- تداول: إعلانات الترسيات والعقود ---------- */
@@ -273,22 +285,28 @@ function durationWords(s) {
   for (const w of s.trim().split(/\s+/)) { if (out.length >= 4 || /\d{4}|\d+[\/-]\d+/.test(w)) break; out.push(w); }
   return out.join(' ');
 }
+const NEGATIVE = /عدم\s+ترسية|دون\s+ترسية|إلغاء|الغاء|انتهاء\s+مزاد|آخر\s+التطورات|تحديث|الأثر\s+المالي/;
 function parseAnnouncementText(block) {
-  const b = toLatinDigits(block).replace(/\s+/g, ' ').trim();
-  const cm = b.match(/تعلن\s+(شركة\s+.+?)\s+عن(?=\s|$)/) || b.match(/تعلن\s+(.+?)\s+عن(?=\s|$)/);
+  let b = toLatinDigits(block).replace(/\s+/g, ' ').trim();
+  for (let k = 0; k < 2; k++) b = b.replace(/\s+[-–|]\s+(مباشر|Argaam|أرقام|صحيفة مال|مال|وكالة الأنباء السعودية|الاقتصادية|العربية|CNBC عربية|سبق|عكاظ|الرياض)\s*$/i, '').replace(/^(اقتصادي|عاجل)\s*\/\s*/, '').trim();
+  if (NEGATIVE.test(b)) return null;
+  const cm = b.match(/تعلن\s+(شركة\s+.+?)\s+عن(?=\s|$)/) || b.match(/^(?:إعلان|اعلان)\s+(شركة\s+.+?)\s+عن(?=\s|$)/) ||
+    b.match(/^(.{2,60}?)\s+(?:تُعلن|تعلن|توقع|توقّع)(?=\s)/) || b.match(/تعلن\s+(.+?)\s+عن(?=\s|$)/);
   if (!cm) return null;
-  const company = cm[1].trim().replace(/[،,.:;]+$/, '');
+  const company = cm[1].trim().replace(/^["“”«»']+|["“”«»']+$/g, '').replace(/[،,.:;]+$/, '').trim();
+  if (!company || company.length < 2 || /^(تعلن|إعلان)$/.test(company)) return null;
   const after = b.slice(cm.index + cm[0].length);
-  const cp = (' ' + after).match(/\s(?:مع|لصالح|من\s+قبل|من)\s+(.+?)(?=\s*[،,.؛;:<\n]|\s+بقيمة|\s+لمدة|$)/);
+  const cp = (' ' + after).match(/\s(?:مع|لصالح|من\s+قبل|من)\s+(.+?)(?=\s*[،,.؛;:<|\n]|\s+بقيمة|\s+بـ|\s+لمدة|$)/);
   let value = null;
-  for (const vm of b.matchAll(/(\d[\d,\u066C]*(?:\.\d+)?)\s*(مليار|مليون|ملايين|ألف|الف)?\s*(ريال|ر\.س)?/g)) {
-    if (vm[2] || vm[3]) { value = parseAmount(vm[1] + ' ' + (vm[2] || '')); break; }
-  }
+  const NUM = '(\\d[\\d,\\u066C]*(?:\\.\\d+)?)\\s*(مليار|مليون|ملايين|ألف|الف)?';
+  const vm = b.match(new RegExp('(?:بقيمة|بمبلغ|بـ|ب)\\s*(?:تقديرية|إجمالية|اجمالية)?\\s*' + NUM + '(?!\\s*(?:طن|متر|م2|وحدة|برميل|سهم))')) ||
+    b.match(new RegExp(NUM + '\\s*(?:ريال|ر\\.س)'));
+  if (vm) value = parseAmount(vm[1] + ' ' + (vm[2] || ''));
   const dm = b.match(/لمدة\s+([^<>.,،؛;:!?()\[\]"\n]+)/);
   const sm = b.match(/(?:رمز(?:ها)?|الرمز)\s*[:：]?\s*\(?(\d{4})\)?/) || b.match(/\((\d{4})\)/);
   return {
     company, symbol: sm ? sm[1] : '', annDate: findDate(b), title: b.length > 400 ? b.slice(0, 400) + '…' : b,
-    counterparty: cp ? cp[1].trim() : '', value, duration: dm ? durationWords(dm[1]) : '', impact: '', url: ''
+    counterparty: cp ? cp[1].trim().replace(/["“”«»']/g, '').trim() : '', value, duration: dm ? durationWords(dm[1]) : '', impact: '', url: ''
   };
 }
 function extractAnnouncementBlocks(html, baseUrl) {
@@ -310,7 +328,7 @@ function extractAnnouncementBlocks(html, baseUrl) {
     const desc = htmlText((m[0].match(/<(description|summary|content)[^>]*>([\s\S]*?)<\/\1>/i) || [])[2] || '');
     const link = ((m[0].match(/<link[^>]*>([^<]+)<\/link>/i) || [])[1] || (m[0].match(/<link[^>]*href="([^"]+)"/i) || [])[1] || '').trim();
     const date = htmlText((m[0].match(/<(pubDate|updated|published)[^>]*>([\s\S]*?)<\/\1>/i) || [])[2] || '');
-    blocks.push({ text: [title, desc].join(' — '), url: link.startsWith('https://') ? link : '', date: date && !isNaN(Date.parse(date)) ? new Date(date).toISOString().slice(0, 10) : '' });
+    blocks.push({ text: title || desc, url: link.startsWith('https://') ? link : '', date: date && !isNaN(Date.parse(date)) ? new Date(date).toISOString().slice(0, 10) : '' });
   }
   return blocks;
 }
@@ -356,14 +374,35 @@ async function runOnce(cfg) {
   const tMap = new Map();
   for (const t of prev.tenders || []) tMap.set(t.tenderNo || 'h' + hash(t.title + '|' + t.agency + '|' + t.pubDate), t);
   try {
-    const { tenders, total } = await fetchEtimad(cfg, log);
-    report.etimadListed = tenders.length; report.etimadTotal = total;
-    log(`اعتماد: جُلبت ${tenders.length} منافسة${total ? ' من أصل ' + total : ''}.`);
+    const byNo = new Map();
+    report.etimadLists = [];
+    const lists = cfg.etimadLists;
+    for (let i = 0; i < lists.length; i++) {
+      const budget = cfg.maxRunMinutes * 0.45 * (i + 1) / lists.length;
+      try {
+        const { tenders: part, total } = await fetchEtimad(cfg, log, lists[i], budget);
+        report.etimadLists.push({ name: lists[i].name, fetched: part.length, total });
+        log(`اعتماد [${lists[i].name}]: جُلبت ${part.length}${total ? ' من أصل ' + total : ''}.`);
+        for (const t of part) {
+          const k = t.tenderNo || t._sid || t.title;
+          const prevT = byNo.get(k);
+          byNo.set(k, prevT ? Object.assign(prevT, t._awardListed ? { status: 'awarded', _awardListed: true } : {}) : t);
+        }
+      } catch (e) {
+        report.errors.push(`اعتماد [${lists[i].name}]: ${e.message || e}`);
+      }
+    }
+    const tenders = [...byNo.values()];
+    if (!tenders.length) throw new Error('لم تُجلب أي منافسة');
+    const tot = report.etimadLists.map(x => x.total);
+    if (tot.length > 1 && tot[0] != null && tot[0] === tot[1]) report.errors.push('تنبيه: قائمة «تم إعلان الترسية» أعادت نفس عدد كل المنافسات؛ قد يكون اسم فلتر TenderCategory تغيّر.');
+    report.etimadListed = tenders.length;
     const aw = await fetchAwards(cfg, tenders, awardCache, log);
     report.awards = aw;
     for (const t of tenders) {
       const c = t._sid ? awardCache[t._sid] : null;
       if (c && c.winner) { t.winner = c.winner; t.awardValue = c.value; t.awardDate = c.date || t._opening || ''; t.status = 'awarded'; }
+      if (t._awardListed) t.status = 'awarded';
       const key = t.tenderNo || 'h' + hash(t.title + '|' + t.agency + '|' + t.pubDate);
       const old = tMap.get(key) || {};
       const merged = Object.assign({}, old);
