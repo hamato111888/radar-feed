@@ -1,0 +1,442 @@
+#!/usr/bin/env node
+/* =====================================================================
+   خدمة جلب رادار المنافسات والترسيات
+   - تجلب جميع منافسات اعتماد (بلا أي حصر بالنوع أو النشاط) ونتائج الترسية.
+   - تجلب إعلانات الترسيات والعقود من صفحات إعلانات تداول.
+   - تكتب data/data.json بالشكل {generatedAt, tenders, announcements} الذي تقرؤه المنصة.
+   التشغيل:
+     node radar-feed.mjs            جلب مرة واحدة ثم الخروج
+     node radar-feed.mjs --serve    جلب الآن ثم يوميًا، مع خادم محلي على http://localhost:8787/data.json
+   يتطلب Node.js 18 أو أحدث، بلا أي حزم إضافية.
+   ===================================================================== */
+import fs from 'node:fs';
+import path from 'node:path';
+import http from 'node:http';
+import { fileURLToPath } from 'node:url';
+
+const DIR = path.dirname(fileURLToPath(import.meta.url));
+
+/* ---------- الإعدادات (يمكن تغييرها في config.json بجانب الملف) ---------- */
+const DEFAULTS = {
+  etimadBase: 'https://tenders.etimad.sa',
+  etimadPageSize: 24,
+  etimadMaxPages: 400,           // 400 × 24 = 9600 منافسة كحد أقصى في الدورة
+  etimadPublishDateId: 5,        // 5 = كل التواريخ في واجهة الزوار
+  awardLookupsPerRun: 400,       // عدد صفحات نتائج الترسية المطلوبة في كل دورة
+  requestDelayMs: 1500,          // مهلة بين الطلبات احترامًا للخادم
+  announcementSources: [
+    'https://www.saudiexchange.sa/wps/portal/saudiexchange/newsandreports/issuer-news/issuer-announcements?locale=ar'
+  ],
+  announcementKeywords: ['ترسية', 'توقيع عقد', 'توقيع اتفاقية', 'عقد', 'أمر شراء', 'تعميد', 'مشروع'],
+  outFile: 'data/data.json',
+  keepDays: 400,                 // الاحتفاظ بالسجلات القديمة هذه المدة بعد آخر ظهور
+  port: 8787,
+  dailyAtRiyadh: '06:00'
+};
+function loadConfig() {
+  const f = path.join(DIR, 'config.json');
+  let user = {};
+  if (fs.existsSync(f)) {
+    try { user = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { log('تحذير: config.json غير صالح، تُستخدم القيم الافتراضية.'); }
+  }
+  const c = Object.assign({}, DEFAULTS, user);
+  if (process.env.RADAR_ETIMAD_BASE) c.etimadBase = process.env.RADAR_ETIMAD_BASE;
+  if (process.env.RADAR_ANN_SOURCES) c.announcementSources = process.env.RADAR_ANN_SOURCES.split(',').map(s => s.trim()).filter(Boolean);
+  if (process.env.RADAR_MAX_PAGES) c.etimadMaxPages = +process.env.RADAR_MAX_PAGES;
+  if (process.env.RADAR_DELAY_MS) c.requestDelayMs = +process.env.RADAR_DELAY_MS;
+  if (process.env.RADAR_PORT) c.port = +process.env.RADAR_PORT;
+  return c;
+}
+
+/* ---------- أدوات ---------- */
+function log(...a) { console.log(new Date().toISOString(), '|', ...a); }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+
+async function get(url, { json = false, referer, tries = 5, timeoutMs = 30000 } = {}) {
+  let lastErr;
+  for (let attempt = 1; attempt <= tries; attempt++) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, {
+        signal: ctl.signal,
+        headers: {
+          'User-Agent': UA,
+          'Accept': json ? 'application/json, text/javascript, */*; q=0.01' : 'text/html,application/xhtml+xml,*/*;q=0.8',
+          'Accept-Language': 'ar,en;q=0.8',
+          'X-Requested-With': 'XMLHttpRequest',
+          ...(referer ? { Referer: referer } : {})
+        }
+      });
+      if (res.status === 429 || res.status >= 500) throw new Error('HTTP ' + res.status);
+      if (!res.ok) { const e = new Error('HTTP ' + res.status); e.fatal = true; throw e; }
+      const text = await res.text();
+      if (!json) return text;
+      try { return JSON.parse(text); } catch (e) { const er = new Error('الاستجابة ليست JSON (قد تكون صفحة حجب أو تحقق)'); er.fatal = true; throw er; }
+    } catch (e) {
+      lastErr = e;
+      if (e.fatal) break;
+      await sleep(Math.min(60000, 5000 * attempt));
+    } finally { clearTimeout(t); }
+  }
+  throw lastErr;
+}
+function pick(o, keys) {
+  for (const k of keys) {
+    if (o[k] != null && o[k] !== '') return o[k];
+    const lk = Object.keys(o).find(x => x.toLowerCase() === k.toLowerCase());
+    if (lk && o[lk] != null && o[lk] !== '') return o[lk];
+  }
+  return '';
+}
+function isoDate(v) {
+  if (!v) return '';
+  const s = String(v);
+  const m = s.match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return m[0];
+  const ms = s.match(/\/Date\((\d+)/);
+  if (ms) return new Date(+ms[1]).toISOString().slice(0, 10);
+  return s.trim();
+}
+function toLatinDigits(s) {
+  return String(s).replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x0660).replace(/[\u06F0-\u06F9]/g, d => d.charCodeAt(0) - 0x06F0);
+}
+function parseAmount(v) {
+  if (v == null || v === '') return null;
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  const s = toLatinDigits(v).replace(/\u066B/g, '.').replace(/[\u066C,،']/g, '');
+  const m = s.match(/-?\d+(?:\.\d+)?/);
+  if (!m) return null;
+  let n = parseFloat(m[0]);
+  if (/مليار|billion/i.test(s)) n *= 1e9; else if (/مليون|ملايين|million/i.test(s)) n *= 1e6;
+  return Math.round(n * 100) / 100;
+}
+function decodeEntities(s) {
+  return s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+}
+function htmlText(h) {
+  return decodeEntities(String(h).replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+}
+function hash(s) {
+  let h1 = 0x811c9dc5, h2 = 0x5bd1e995 ^ 0x01000193;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 0x01000193); h2 = Math.imul(h2 ^ c, 0x5bd1e995); h2 ^= h2 >>> 13; }
+  return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36);
+}
+
+/* ---------- اعتماد: كل المنافسات بلا حصر ---------- */
+function extractList(resp) {
+  if (Array.isArray(resp)) return { items: resp, total: null };
+  for (const k of ['data', 'Data', 'items', 'Items', 'result', 'Result', 'tenders']) {
+    if (Array.isArray(resp?.[k])) return { items: resp[k], total: resp.totalCount ?? resp.TotalCount ?? resp.recordsTotal ?? null };
+    if (resp?.[k] && Array.isArray(resp[k].data)) return { items: resp[k].data, total: resp[k].totalCount ?? null };
+  }
+  return { items: [], total: null };
+}
+function mapEtimadTender(o) {
+  const statusName = String(pick(o, ['tenderStatusName', 'statusName', 'tenderStatus']));
+  let status = 'open';
+  if (/ملغ|إلغاء|الغاء|cancel/i.test(statusName)) status = 'cancelled';
+  else if (/ترسي|مرس|award/i.test(statusName)) status = 'awarded';
+  const activity = String(pick(o, ['tenderActivityName', 'activityName', 'tenderActivity']) || pick(o, ['tenderTypeName', 'typeName']) || '');
+  const tenderType = String(pick(o, ['tenderTypeName', 'typeName']) || '');
+  return {
+    tenderNo: String(pick(o, ['referenceNumber', 'tenderNumber', 'refNumber']) || ''),
+    title: String(pick(o, ['tenderName', 'name', 'tenderTitle']) || ''),
+    agency: String(pick(o, ['agencyName', 'agency', 'governmentAgencyName', 'branchName']) || ''),
+    activity,
+    tenderType,
+    pubDate: isoDate(pick(o, ['submitionDate', 'submissionDate', 'publishDate', 'createdDate', 'tenderPublishDate'])),
+    closeDate: isoDate(pick(o, ['lastOfferPresentationDate', 'lastOffersDate', 'closingDate'])),
+    awardDate: '',
+    status,
+    statusName,
+    winner: '',
+    awardValue: null,
+    _sid: String(pick(o, ['tenderIdString', 'tenderIdStr', 'sTenderId', 'tenderId', 'id']) || ''),
+    _opening: isoDate(pick(o, ['offersOpeningDate', 'openingDate']))
+  };
+}
+async function fetchEtimad(cfg, log2) {
+  const out = [];
+  let total = null;
+  for (let page = 1; page <= cfg.etimadMaxPages; page++) {
+    const url = `${cfg.etimadBase}/Tender/AllSupplierTendersForVisitorAsync?PublishDateId=${cfg.etimadPublishDateId}&PageSize=${cfg.etimadPageSize}&pageNumber=${page}`;
+    const resp = await get(url, { json: true, referer: cfg.etimadBase + '/Tender/AllTendersForVisitor' });
+    const { items, total: t } = extractList(resp);
+    if (t != null) total = t;
+    if (!items.length) break;
+    for (const o of items) { const m = mapEtimadTender(o); if (m.title) out.push(m); }
+    if (page % 10 === 0) log2(`اعتماد: صفحة ${page}، ${out.length} منافسة${total ? ' من ' + total : ''}`);
+    if (total && out.length >= total) break;
+    if (items.length < cfg.etimadPageSize) break;
+    await sleep(cfg.requestDelayMs);
+  }
+  return { tenders: out, total };
+}
+
+/* نتائج الترسية: صفحة HTML لكل منافسة؛ نقرأ الجداول ونبحث عن تسمية المورد والقيمة */
+function parseTables(html) {
+  const tables = [];
+  for (const tm of String(html).matchAll(/<table[\s\S]*?<\/table>/gi)) {
+    const rows = [];
+    for (const rm of tm[0].matchAll(/<tr[\s\S]*?<\/tr>/gi)) {
+      const cells = [...rm[0].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/gi)].map(c => htmlText(c[1]));
+      if (cells.length) rows.push(cells);
+    }
+    if (rows.length) tables.push(rows);
+  }
+  return tables;
+}
+const RX_SUPPLIER = /اسم\s*(المورد|المتنافس|الشركة|المؤسسة)|المورد\s*المرسى|supplier\s*name|vendor/i;
+const RX_VALUE = /قيمة\s*(الترسية|العرض\s*المرسى|التعاقد|العقد)|المبلغ\s*المرسى|القيمة\s*المرسى|awarded?\s*(value|amount)/i;
+const RX_AWDATE = /تاريخ\s*(الترسية|اعتماد\s*الترسية)|award\s*date/i;
+function parseAward(html) {
+  const res = { winners: [], value: null, date: '' };
+  for (const rows of parseTables(html)) {
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r];
+      row.forEach((cell, i) => {
+        const next = rows[r + 1];
+        const below = next && next[i] != null ? next[i] : '';
+        const right = row[i + 1] != null ? row[i + 1] : '';
+        if (RX_SUPPLIER.test(cell)) {
+          for (let k = r + 1; k < rows.length; k++) if (rows[k][i] && !RX_SUPPLIER.test(rows[k][i])) res.winners.push(rows[k][i]);
+          if (!next && right) res.winners.push(right);
+        }
+        if (RX_VALUE.test(cell) && res.value == null) {
+          const v = parseAmount(below) ?? parseAmount(right);
+          if (v != null) res.value = v;
+        }
+        if (RX_AWDATE.test(cell) && !res.date) res.date = isoDate(below || right);
+      });
+    }
+  }
+  if (!res.winners.length) {
+    const txt = htmlText(html);
+    const m = txt.match(/(?:اسم\s*(?:المورد|المتنافس|الشركة)|المورد\s*المرسى)\s*[:：]?\s*(.+?)(?=\s+(?:قيمة|المبلغ|تاريخ|السجل|$))/);
+    if (m) res.winners.push(m[1].trim());
+    if (res.value == null) {
+      const v = txt.match(/(?:قيمة\s*(?:الترسية|العرض\s*المرسى|التعاقد|العقد)|المبلغ\s*المرسى)\s*[:：]?\s*([\d٠-٩.,٬]+\s*(?:مليون|مليار)?)/);
+      if (v) res.value = parseAmount(v[1]);
+    }
+  }
+  res.winners = [...new Set(res.winners.map(w => w.trim()).filter(w => w && w.length > 1 && !/^[-—\d.,\s]+$/.test(w)))];
+  return res;
+}
+async function fetchAwards(cfg, tenders, cache, log2) {
+  const today = new Date().toISOString().slice(0, 10);
+  const due = tenders.filter(t => t._sid && t.status !== 'cancelled' && !cache[t._sid]?.winner &&
+    (t.status === 'awarded' || (t._opening && t._opening <= today) || (t.closeDate && t.closeDate <= today)));
+  due.sort((a, b) => (b.closeDate || '').localeCompare(a.closeDate || ''));
+  let done = 0, found = 0;
+  for (const t of due.slice(0, cfg.awardLookupsPerRun)) {
+    try {
+      const html = await get(`${cfg.etimadBase}/Tender/GetAwardingResultsForVisitorViewComponenet?tenderIdStr=${encodeURIComponent(t._sid)}`, { referer: `${cfg.etimadBase}/Tender/DetailsForVisitor?STenderId=${encodeURIComponent(t._sid)}`, tries: 3 });
+      const a = parseAward(html);
+      cache[t._sid] = { checkedAt: new Date().toISOString(), winner: a.winners.join(' / '), value: a.value, date: a.date };
+      if (a.winners.length) found++;
+    } catch (e) {
+      cache[t._sid] = { checkedAt: new Date().toISOString(), error: String(e.message || e) };
+    }
+    done++;
+    if (done % 25 === 0) log2(`نتائج الترسية: ${done}/${Math.min(due.length, cfg.awardLookupsPerRun)}، وُجد فائز في ${found}`);
+    await sleep(cfg.requestDelayMs);
+  }
+  return { checked: done, found, pending: Math.max(0, due.length - done) };
+}
+
+/* ---------- تداول: إعلانات الترسيات والعقود ---------- */
+const GREG = { يناير: 1, فبراير: 2, مارس: 3, ابريل: 4, أبريل: 4, إبريل: 4, مايو: 5, يونيو: 6, يوليو: 7, اغسطس: 8, أغسطس: 8, سبتمبر: 9, اكتوبر: 10, أكتوبر: 10, نوفمبر: 11, ديسمبر: 12 };
+function findDate(s) {
+  s = toLatinDigits(s);
+  let m = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m && +m[3] > 1900) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  m = s.match(new RegExp('(\\d{1,2})\\s+(' + Object.keys(GREG).join('|') + ')\\s+(\\d{4})'));
+  if (m) return `${m[3]}-${String(GREG[m[2]]).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  return '';
+}
+function durationWords(s) {
+  const out = [];
+  for (const w of s.trim().split(/\s+/)) { if (out.length >= 4 || /\d{4}|\d+[\/-]\d+/.test(w)) break; out.push(w); }
+  return out.join(' ');
+}
+function parseAnnouncementText(block) {
+  const b = toLatinDigits(block).replace(/\s+/g, ' ').trim();
+  const cm = b.match(/تعلن\s+(شركة\s+.+?)\s+عن(?=\s|$)/) || b.match(/تعلن\s+(.+?)\s+عن(?=\s|$)/);
+  if (!cm) return null;
+  const company = cm[1].trim().replace(/[،,.:;]+$/, '');
+  const after = b.slice(cm.index + cm[0].length);
+  const cp = (' ' + after).match(/\s(?:مع|لصالح|من\s+قبل|من)\s+(.+?)(?=\s*[،,.؛;:<\n]|\s+بقيمة|\s+لمدة|$)/);
+  let value = null;
+  for (const vm of b.matchAll(/(\d[\d,\u066C]*(?:\.\d+)?)\s*(مليار|مليون|ملايين|ألف|الف)?\s*(ريال|ر\.س)?/g)) {
+    if (vm[2] || vm[3]) { value = parseAmount(vm[1] + ' ' + (vm[2] || '')); break; }
+  }
+  const dm = b.match(/لمدة\s+([^<>.,،؛;:!?()\[\]"\n]+)/);
+  const sm = b.match(/(?:رمز(?:ها)?|الرمز)\s*[:：]?\s*\(?(\d{4})\)?/) || b.match(/\((\d{4})\)/);
+  return {
+    company, symbol: sm ? sm[1] : '', annDate: findDate(b), title: b.length > 400 ? b.slice(0, 400) + '…' : b,
+    counterparty: cp ? cp[1].trim() : '', value, duration: dm ? durationWords(dm[1]) : '', impact: '', url: ''
+  };
+}
+function extractAnnouncementBlocks(html, baseUrl) {
+  const blocks = [];
+  /* عناصر القوائم والروابط والفقرات تحمل عادة عنوان الإعلان وتاريخه */
+  for (const m of String(html).matchAll(/<(li|tr|article|div|p)\b[^>]*>([\s\S]{20,3000}?)<\/\1>/gi)) {
+    const inner = m[2];
+    if (/<(li|tr|article)\b/i.test(inner)) continue;
+    const text = htmlText(inner);
+    if (!/تعلن/.test(text)) continue;
+    const href = (inner.match(/href="([^"]+)"/i) || [])[1] || '';
+    let url = '';
+    try { url = href ? new URL(decodeEntities(href), baseUrl).toString() : ''; } catch (e) { url = ''; }
+    blocks.push({ text, url: url.startsWith('https://') ? url : '' });
+  }
+  /* خلاصات RSS/Atom */
+  for (const m of String(html).matchAll(/<item\b[\s\S]*?<\/item>|<entry\b[\s\S]*?<\/entry>/gi)) {
+    const title = htmlText((m[0].match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '').replace(/^<!\[CDATA\[|\]\]>$/g, '');
+    const desc = htmlText((m[0].match(/<(description|summary|content)[^>]*>([\s\S]*?)<\/\1>/i) || [])[2] || '');
+    const link = ((m[0].match(/<link[^>]*>([^<]+)<\/link>/i) || [])[1] || (m[0].match(/<link[^>]*href="([^"]+)"/i) || [])[1] || '').trim();
+    const date = htmlText((m[0].match(/<(pubDate|updated|published)[^>]*>([\s\S]*?)<\/\1>/i) || [])[2] || '');
+    blocks.push({ text: [title, desc].join(' — '), url: link.startsWith('https://') ? link : '', date: date && !isNaN(Date.parse(date)) ? new Date(date).toISOString().slice(0, 10) : '' });
+  }
+  return blocks;
+}
+async function fetchAnnouncements(cfg, log2) {
+  const out = [];
+  const errors = [];
+  const kw = cfg.announcementKeywords;
+  for (const src of cfg.announcementSources) {
+    try {
+      const html = await get(src, { tries: 3 });
+      const blocks = extractAnnouncementBlocks(html, src);
+      let n = 0;
+      for (const b of blocks) {
+        if (!kw.some(k => b.text.includes(k))) continue;
+        const a = parseAnnouncementText(b.text);
+        if (!a) continue;
+        if (!a.annDate && b.date) a.annDate = b.date;
+        a.url = b.url;
+        out.push(a); n++;
+      }
+      log2(`تداول: ${src.slice(0, 70)}… → ${blocks.length} عنصر، ${n} إعلان ترسية/عقد`);
+      if (!blocks.length) errors.push(`المصدر ${src} لم يُرجع إعلانات مقروءة (قد تُحمَّل القائمة بجافاسكربت). أضف رابط خلاصة RSS أو صفحة نصية في announcementSources.`);
+      await sleep(cfg.requestDelayMs);
+    } catch (e) {
+      errors.push(`تعذر جلب ${src}: ${e.message || e}`);
+    }
+  }
+  return { announcements: out, errors };
+}
+
+/* ---------- الدمج والكتابة ---------- */
+function readPrev(file) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return null; }
+}
+async function runOnce(cfg) {
+  const file = path.join(DIR, cfg.outFile);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const prev = readPrev(file) || {};
+  const awardCache = prev._awardCache || {};
+  const report = { startedAt: new Date().toISOString(), errors: [] };
+  const today = new Date().toISOString().slice(0, 10);
+
+  const tMap = new Map();
+  for (const t of prev.tenders || []) tMap.set(t.tenderNo || 'h' + hash(t.title + '|' + t.agency + '|' + t.pubDate), t);
+  try {
+    const { tenders, total } = await fetchEtimad(cfg, log);
+    report.etimadListed = tenders.length; report.etimadTotal = total;
+    log(`اعتماد: جُلبت ${tenders.length} منافسة${total ? ' من أصل ' + total : ''}.`);
+    const aw = await fetchAwards(cfg, tenders, awardCache, log);
+    report.awards = aw;
+    for (const t of tenders) {
+      const c = t._sid ? awardCache[t._sid] : null;
+      if (c && c.winner) { t.winner = c.winner; t.awardValue = c.value; t.awardDate = c.date || t._opening || ''; t.status = 'awarded'; }
+      const key = t.tenderNo || 'h' + hash(t.title + '|' + t.agency + '|' + t.pubDate);
+      const old = tMap.get(key) || {};
+      const merged = Object.assign({}, old);
+      for (const [k, v] of Object.entries(t)) {
+        if (k.startsWith('_')) continue;
+        if ((v === '' || v == null) && old[k] != null && old[k] !== '') continue;
+        merged[k] = v;
+      }
+      merged.lastSeen = today;
+      merged.etimadId = t._sid || old.etimadId || '';
+      tMap.set(key, merged);
+    }
+  } catch (e) {
+    report.errors.push('اعتماد: ' + (e.message || e) + ' — احتُفظ ببيانات آخر جلب ناجح.');
+    log('خطأ اعتماد:', e.message || e);
+  }
+
+  const aMap = new Map();
+  for (const a of prev.announcements || []) aMap.set(hash(a.company + '|' + a.annDate + '|' + a.title), a);
+  const ann = await fetchAnnouncements(cfg, log);
+  report.errors.push(...ann.errors);
+  for (const a of ann.announcements) { a.lastSeen = today; aMap.set(hash(a.company + '|' + a.annDate + '|' + a.title), a); }
+  report.announcementsFound = ann.announcements.length;
+
+  const cutoff = new Date(Date.now() - cfg.keepDays * 86400000).toISOString().slice(0, 10);
+  const tenders = [...tMap.values()].filter(t => !t.lastSeen || t.lastSeen >= cutoff);
+  const announcements = [...aMap.values()].filter(a => !a.lastSeen || a.lastSeen >= cutoff);
+  for (const id of Object.keys(awardCache)) if ((awardCache[id].checkedAt || '') < cutoff) delete awardCache[id];
+  report.finishedAt = new Date().toISOString();
+  const data = { generatedAt: report.finishedAt, report, tenders, announcements, _awardCache: awardCache };
+  fs.writeFileSync(file + '.tmp', JSON.stringify(data));
+  fs.renameSync(file + '.tmp', file);
+  log(`تمت الكتابة: ${tenders.length} منافسة، ${announcements.length} إعلان → ${file}`);
+  if (report.errors.length) log('ملاحظات:\n - ' + report.errors.join('\n - '));
+  return data;
+}
+
+/* ---------- وضع الخادم المحلي مع التحديث اليومي ---------- */
+function msUntilNextRiyadh(hhmm) {
+  const [h, m] = hhmm.split(':').map(Number);
+  const now = new Date();
+  const riyadhNow = new Date(now.getTime() + 3 * 3600000);
+  const target = new Date(Date.UTC(riyadhNow.getUTCFullYear(), riyadhNow.getUTCMonth(), riyadhNow.getUTCDate(), h, m) - 3 * 3600000);
+  if (target <= now) target.setUTCDate(target.getUTCDate() + 1);
+  return target - now;
+}
+function serve(cfg) {
+  const file = path.join(DIR, cfg.outFile);
+  let running = false;
+  const run = async () => {
+    if (running) return;
+    running = true;
+    try { await runOnce(cfg); } catch (e) { log('فشل الجلب:', e.message || e); } finally { running = false; }
+  };
+  const schedule = () => setTimeout(async () => { await run(); schedule(); }, msUntilNextRiyadh(cfg.dailyAtRiyadh));
+  http.createServer((req, res) => {
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
+    const u = new URL(req.url, 'http://localhost');
+    if (req.method !== 'GET') { res.writeHead(405, headers); return res.end(); }
+    if (u.pathname === '/data.json') {
+      if (!fs.existsSync(file)) { res.writeHead(503, { ...headers, 'Content-Type': 'application/json' }); return res.end('{"error":"لم يكتمل أول جلب بعد، أعد المحاولة بعد دقائق"}'); }
+      const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+      delete d._awardCache;
+      res.writeHead(200, { ...headers, 'Content-Type': 'application/json; charset=utf-8' });
+      return res.end(JSON.stringify(d));
+    }
+    if (u.pathname === '/status') {
+      const d = readPrev(file);
+      res.writeHead(200, { ...headers, 'Content-Type': 'application/json; charset=utf-8' });
+      return res.end(JSON.stringify({ running, generatedAt: d?.generatedAt || null, report: d?.report || null }));
+    }
+    res.writeHead(404, headers); res.end();
+  }).listen(cfg.port, '127.0.0.1', () => {
+    log(`الخادم يعمل: http://localhost:${cfg.port}/data.json — ضع هذا الرابط في إعدادات المنصة.`);
+    log(`التحديث اليومي الساعة ${cfg.dailyAtRiyadh} بتوقيت الرياض.`);
+  });
+  const prev = readPrev(file);
+  const fresh = prev && Date.now() - Date.parse(prev.generatedAt) < 20 * 3600000;
+  if (!fresh) run();
+  schedule();
+}
+
+const cfg = loadConfig();
+if (process.argv.includes('--serve')) serve(cfg);
+else runOnce(cfg).then(d => process.exit(d.report.errors.length && !d.tenders.length ? 1 : 0)).catch(e => { log('فشل:', e); process.exit(1); });

@@ -1,0 +1,2954 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.sheetjs.com https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data: blob:; connect-src https: http://localhost:*; base-uri 'none'; form-action 'none'">
+<title>رادار المنافسات والترسيات</title>
+<script>
+/* تطبيق الوضع المحفوظ قبل أول رسم لمنع الوميض */
+(function () {
+  try {
+    var t = localStorage.getItem('radar-theme');
+    if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+  } catch (e) { /* التخزين غير متاح */ }
+})();
+</script>
+<style>
+:root {
+  --bg: #f3f7f7; --surface: #ffffff; --surface-2: #eaf1f1; --text: #13201f; --muted: #4a5957;
+  --border: #c9d8d7; --primary: #0b6767; --primary-contrast: #ffffff; --primary-soft: #dcefee;
+  --ok-fg: #15623a; --ok-bg: #dff2e6; --info-fg: #1a53a0; --info-bg: #e3edfa;
+  --warn-fg: #7a4900; --warn-bg: #fff0d2; --gray-fg: #47524f; --gray-bg: #e6ebea;
+  --danger: #b42318; --danger-bg: #fde8e6; --focus: #b35500;
+  --c1: #0b6767; --c2: #1a53a0; --c3: #9a5b00; --c4: #6b3fa0; --c5: #b42318; --c6: #15623a; --c7: #47524f;
+  --shadow: 0 1px 3px rgba(0, 0, 0, .08), 0 1px 2px rgba(0, 0, 0, .04);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1514; --surface: #15201e; --surface-2: #1c2927; --text: #e4eeed; --muted: #a6b8b5;
+    --border: #2f413e; --primary: #55d0c4; --primary-contrast: #05201e; --primary-soft: #153936;
+    --ok-fg: #8ae3a9; --ok-bg: #12301f; --info-fg: #a6c8ff; --info-bg: #13253f;
+    --warn-fg: #ffcf7d; --warn-bg: #39290b; --gray-fg: #c6cfcd; --gray-bg: #28322f;
+    --danger: #ff8f85; --danger-bg: #3a1714; --focus: #ffb454;
+    --c1: #55d0c4; --c2: #a6c8ff; --c3: #ffcf7d; --c4: #cdaaff; --c5: #ff8f85; --c6: #8ae3a9; --c7: #c6cfcd;
+    --shadow: 0 1px 3px rgba(0, 0, 0, .5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1514; --surface: #15201e; --surface-2: #1c2927; --text: #e4eeed; --muted: #a6b8b5;
+  --border: #2f413e; --primary: #55d0c4; --primary-contrast: #05201e; --primary-soft: #153936;
+  --ok-fg: #8ae3a9; --ok-bg: #12301f; --info-fg: #a6c8ff; --info-bg: #13253f;
+  --warn-fg: #ffcf7d; --warn-bg: #39290b; --gray-fg: #c6cfcd; --gray-bg: #28322f;
+  --danger: #ff8f85; --danger-bg: #3a1714; --focus: #ffb454;
+  --c1: #55d0c4; --c2: #a6c8ff; --c3: #ffcf7d; --c4: #cdaaff; --c5: #ff8f85; --c6: #8ae3a9; --c7: #c6cfcd;
+  --shadow: 0 1px 3px rgba(0, 0, 0, .5);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font-family: Calibri, Carlito, sans-serif;
+  background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.6;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--primary); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.wrap { max-width: 1600px; margin: 0 auto; padding: 0 16px; }
+.app-header { background: var(--surface); border-bottom: 1px solid var(--border); }
+.app-header .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-block: 12px; }
+.brand { display: flex; align-items: center; gap: 10px; margin-inline-end: auto; }
+.brand-mark { width: 38px; height: 38px; border-radius: 10px; background: var(--primary); color: var(--primary-contrast); display: grid; place-items: center; font-weight: 700; font-size: 20px; }
+.brand h1 { font-size: 1.25rem; margin: 0; }
+.brand p { margin: 0; color: var(--muted); font-size: .85rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 7px 14px; border-radius: 8px; cursor: pointer; min-height: 38px; }
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: var(--primary-contrast); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { border-color: var(--danger); color: var(--danger); }
+.btn.small { padding: 3px 10px; min-height: 30px; font-size: .85rem; }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.icon-btn { width: 38px; padding: 0; font-size: 18px; }
+.banner { background: var(--warn-bg); color: var(--warn-fg); border: 1px solid var(--warn-fg); border-radius: 8px; padding: 10px 14px; margin: 12px 0 0; }
+.progress { margin: 12px 0 0; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+.progress-bar { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; margin-top: 6px; }
+.progress-bar > span { display: block; height: 100%; width: 0; background: var(--primary); transition: width .15s; }
+.tabs { display: flex; gap: 4px; overflow-x: auto; margin-top: 14px; border-bottom: 1px solid var(--border); }
+.tab { border: 0; background: transparent; padding: 10px 16px; cursor: pointer; border-bottom: 3px solid transparent; white-space: nowrap; color: var(--muted); font-weight: 600; }
+.tab[aria-selected="true"] { color: var(--primary); border-bottom-color: var(--primary); }
+.panel { padding: 16px 0 40px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow); text-align: start; cursor: pointer; width: 100%; }
+.card:hover { border-color: var(--primary); }
+.card .k { color: var(--muted); font-size: .9rem; display: block; }
+.card .v { font-size: 1.7rem; font-weight: 700; display: block; color: var(--text); }
+.card .u { color: var(--muted); font-size: .8rem; }
+.charts { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; margin-top: 12px; }
+.box { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow); min-width: 0; }
+.box h2, .box h3 { margin: 0 0 10px; font-size: 1.05rem; }
+.chart-area { position: relative; height: 320px; }
+.hbars { display: grid; gap: 6px; }
+.hbar { display: grid; grid-template-columns: minmax(90px, 34%) 1fr auto; gap: 8px; align-items: center; border: 0; background: transparent; text-align: start; padding: 2px; cursor: pointer; border-radius: 6px; }
+.hbar:hover { background: var(--surface-2); }
+.hbar .bar { height: 14px; border-radius: 4px; background: var(--primary); min-width: 2px; }
+.hbar .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hbar .val { color: var(--muted); font-size: .85rem; white-space: nowrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 1px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); font-size: .8rem; color: var(--text); }
+button.chip { cursor: pointer; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.muted { color: var(--muted); }
+.toolbar { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+.toolbar .wide { grid-column: span 2; }
+.field { display: flex; flex-direction: column; gap: 2px; font-size: .8rem; color: var(--muted); }
+.inp { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 8px; padding: 6px 10px; min-height: 36px; width: 100%; }
+.check { display: flex; align-items: center; gap: 6px; font-size: .9rem; color: var(--text); align-self: end; min-height: 36px; }
+.check input { width: 18px; height: 18px; }
+.table-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 12px 0 6px; flex-wrap: wrap; }
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+table.data { width: 100%; border-collapse: collapse; font-size: .9rem; }
+table.data th, table.data td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: start; vertical-align: top; }
+table.data th { background: var(--surface-2); font-weight: 700; white-space: nowrap; position: sticky; top: 0; }
+table.data th button { all: unset; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
+table.data th button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+table.data tbody tr { cursor: pointer; }
+table.data tbody tr:hover { background: var(--surface-2); }
+table.data td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+table.data td.title-cell { min-width: 200px; }
+table.data td { min-width: 120px; }
+table.mini { border-collapse: collapse; font-size: .8rem; width: 100%; }
+table.mini th, table.mini td { border: 1px solid var(--border); padding: 4px 6px; text-align: start; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.empty { padding: 30px; text-align: center; color: var(--muted); }
+.pager { display: flex; gap: 8px; align-items: center; justify-content: center; margin-top: 10px; }
+.badge { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: .78rem; font-weight: 700; white-space: nowrap; border: 1px solid transparent; }
+.badge.ok { color: var(--ok-fg); background: var(--ok-bg); border-color: var(--ok-fg); }
+.badge.info { color: var(--info-fg); background: var(--info-bg); border-color: var(--info-fg); }
+.badge.warn { color: var(--warn-fg); background: var(--warn-bg); border-color: var(--warn-fg); }
+.badge.gray { color: var(--gray-fg); background: var(--gray-bg); border-color: var(--gray-fg); }
+.badge.danger { color: var(--danger); background: var(--danger-bg); border-color: var(--danger); }
+.badge.new { color: var(--primary-contrast); background: var(--primary); margin-inline-start: 6px; }
+.row-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+dialog { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); padding: 0; width: min(860px, calc(100% - 24px)); max-height: calc(100dvh - 24px); box-shadow: 0 10px 40px rgba(0, 0, 0, .3); }
+dialog::backdrop { background: rgba(0, 0, 0, .45); }
+dialog.drawer { margin: 0; margin-inline-start: auto; height: 100dvh; max-height: 100dvh; width: min(580px, 100%); border-radius: 0; }
+.dlg-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.dlg-head h2 { margin: 0; font-size: 1.1rem; }
+.dlg-body { padding: 14px 16px; overflow: auto; }
+.dlg-foot { display: flex; gap: 8px; justify-content: flex-start; padding: 12px 16px; border-top: 1px solid var(--border); position: sticky; bottom: 0; background: var(--surface); }
+.map-grid { display: grid; grid-template-columns: minmax(120px, 200px) 1fr; gap: 8px 12px; align-items: center; }
+.map-label { font-weight: 600; }
+.form-msg { min-height: 1.4em; margin: 10px 0; }
+.form-msg.error { color: var(--danger); font-weight: 600; }
+.h3 { font-size: 1rem; margin: 14px 0 6px; }
+dl.kv { display: grid; grid-template-columns: minmax(110px, 34%) 1fr; gap: 6px 12px; margin: 0; }
+dl.kv dt { color: var(--muted); }
+dl.kv dd { margin: 0; overflow-wrap: anywhere; }
+.section { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 12px; }
+table.breakdown { width: 100%; border-collapse: collapse; font-size: .88rem; margin: 8px 0; }
+table.breakdown td, table.breakdown th { border-bottom: 1px solid var(--border); padding: 5px 6px; text-align: start; }
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+.settings-grid textarea { width: 100%; min-height: 90px; resize: vertical; }
+.dict-item { margin-bottom: 10px; }
+.dict-item label { font-weight: 600; display: block; margin-bottom: 2px; }
+.note { background: var(--warn-bg); color: var(--warn-fg); border-radius: 8px; padding: 6px 10px; font-size: .85rem; margin: 6px 0; }
+.toast-area { position: fixed; bottom: 16px; inset-inline-start: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 50; max-width: min(440px, calc(100% - 32px)); }
+.toast { background: var(--surface); border: 1px solid var(--border); border-inline-start: 5px solid var(--primary); border-radius: 10px; padding: 10px 14px; box-shadow: var(--shadow); }
+.toast.error { border-inline-start-color: var(--danger); }
+.toast.warn { border-inline-start-color: var(--warn-fg); }
+.paste-item { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 10px; }
+.paste-item .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+@media (max-width: 960px) {
+  .charts { grid-template-columns: 1fr; }
+  .toolbar .wide { grid-column: auto; }
+}
+@media (max-width: 720px) {
+  body { font-size: 14px; }
+  .brand { margin-inline-end: 0; width: 100%; }
+  .actions .btn { flex: 1 1 auto; }
+  table.data thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table.data, table.data tbody, table.data tr, table.data td { display: block; width: 100%; }
+  table.data tr { border-bottom: 6px solid var(--bg); padding: 6px 0; }
+  table.data td { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dashed var(--border); padding: 6px 12px; }
+  table.data td::before { content: attr(data-label); font-weight: 700; color: var(--muted); flex: 0 0 38%; }
+  table.data td.title-cell { min-width: 0; }
+  .table-wrap { background: transparent; border: 0; }
+  .map-grid, dl.kv { grid-template-columns: 1fr; }
+  .chart-area { height: 260px; }
+}
+</style>
+</head>
+<body>
+<noscript><p style="padding:16px;font-family:Calibri,Carlito,sans-serif">هذه المنصة تحتاج تفعيل JavaScript في المتصفح.</p></noscript>
+<header class="app-header">
+  <div class="wrap">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">ر</div>
+      <div>
+        <h1>رادار المنافسات والترسيات</h1>
+        <p>جميع منافسات اعتماد وإعلانات ترسيات تداول في لوحة واحدة</p>
+      </div>
+    </div>
+    <div class="actions" role="toolbar" aria-label="إجراءات البيانات">
+      <button type="button" class="btn" id="btn-import-tenders">رفع منافسات</button>
+      <button type="button" class="btn" id="btn-import-anns">رفع إعلانات</button>
+      <button type="button" class="btn" id="btn-paste">لصق إعلان</button>
+      <button type="button" class="btn" id="btn-refresh">تحديث الآن</button>
+      <button type="button" class="btn primary" id="btn-export-view">تصدير المعروض</button>
+      <button type="button" class="btn" id="btn-export-all">تصدير الكل</button>
+      <button type="button" class="btn icon-btn" id="btn-theme" aria-label="تبديل الوضع الليلي" title="تبديل الوضع الليلي"><span aria-hidden="true">◐</span></button>
+    </div>
+  </div>
+</header>
+<div class="wrap">
+  <div id="lib-banner" class="banner" role="alert" hidden></div>
+  <div id="progress" class="progress" hidden>
+    <div id="progress-label" role="status"></div>
+    <div class="progress-bar" role="progressbar" aria-labelledby="progress-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar"><span></span></div>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="أقسام المنصة" id="tablist">
+    <button type="button" class="tab" role="tab" id="tab-summary" aria-controls="panel-summary" aria-selected="true" tabindex="0">لوحة الملخص</button>
+    <button type="button" class="tab" role="tab" id="tab-tenders" aria-controls="panel-tenders" aria-selected="false" tabindex="-1">جميع المنافسات</button>
+    <button type="button" class="tab" role="tab" id="tab-awards" aria-controls="panel-awards" aria-selected="false" tabindex="-1">الترسيات</button>
+    <button type="button" class="tab" role="tab" id="tab-announcements" aria-controls="panel-announcements" aria-selected="false" tabindex="-1">إعلانات تداول</button>
+    <button type="button" class="tab" role="tab" id="tab-links" aria-controls="panel-links" aria-selected="false" tabindex="-1">الربط</button>
+    <button type="button" class="tab" role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1">الإعدادات</button>
+  </nav>
+  <main>
+    <section class="panel" role="tabpanel" id="panel-summary" aria-labelledby="tab-summary" tabindex="0"></section>
+    <section class="panel" role="tabpanel" id="panel-tenders" aria-labelledby="tab-tenders" tabindex="0" hidden></section>
+    <section class="panel" role="tabpanel" id="panel-awards" aria-labelledby="tab-awards" tabindex="0" hidden></section>
+    <section class="panel" role="tabpanel" id="panel-announcements" aria-labelledby="tab-announcements" tabindex="0" hidden></section>
+    <section class="panel" role="tabpanel" id="panel-links" aria-labelledby="tab-links" tabindex="0" hidden></section>
+    <section class="panel" role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" tabindex="0" hidden></section>
+  </main>
+</div>
+
+<div class="toast-area" id="toasts" role="status" aria-live="polite"></div>
+
+<input type="file" id="file-input" accept=".csv,.xlsx,.xls,text/csv" hidden>
+<input type="file" id="backup-input" accept=".json,application/json" hidden>
+
+<dialog id="dlg-map" aria-labelledby="map-title">
+  <div class="dlg-head"><h2 id="map-title">مطابقة الأعمدة</h2></div>
+  <div class="dlg-body" id="map-body"></div>
+  <div class="dlg-foot">
+    <button type="button" class="btn primary" id="map-ok">استيراد</button>
+    <button type="button" class="btn" id="map-cancel">إلغاء</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-paste" aria-labelledby="paste-title">
+  <div class="dlg-head">
+    <h2 id="paste-title">لصق نص إعلان</h2>
+    <button type="button" class="btn icon-btn" id="paste-close" aria-label="إغلاق"><span aria-hidden="true">✕</span></button>
+  </div>
+  <div class="dlg-body" id="paste-body"></div>
+  <div class="dlg-foot" id="paste-foot"></div>
+</dialog>
+
+<dialog id="dlg-confirm" aria-labelledby="confirm-title">
+  <div class="dlg-head"><h2 id="confirm-title">تأكيد</h2></div>
+  <div class="dlg-body" id="confirm-body"></div>
+  <div class="dlg-foot">
+    <button type="button" class="btn primary" id="confirm-ok">موافق</button>
+    <button type="button" class="btn" id="confirm-cancel">إلغاء</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-edit" aria-labelledby="edit-title">
+  <div class="dlg-head">
+    <h2 id="edit-title">تعديل</h2>
+    <button type="button" class="btn icon-btn" id="edit-close" aria-label="إغلاق نافذة التعديل"><span aria-hidden="true">✕</span></button>
+  </div>
+  <div class="dlg-body" id="edit-body"></div>
+  <div class="dlg-foot">
+    <button type="button" class="btn primary" id="edit-save">حفظ</button>
+    <button type="button" class="btn" id="edit-cancel">إلغاء</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-details" class="drawer" aria-labelledby="details-title">
+  <div class="dlg-head">
+    <h2 id="details-title">التفاصيل</h2>
+    <button type="button" class="btn icon-btn" id="details-close" aria-label="إغلاق التفاصيل"><span aria-hidden="true">✕</span></button>
+  </div>
+  <div class="dlg-body" id="details-body"></div>
+</dialog>
+
+<script>
+'use strict';
+(function () {
+
+/* =====================================================================
+   1) الإعدادات الثابتة
+   ===================================================================== */
+const SCHEMA_VERSION = 2;
+const DB_NAME = 'radar-awards-db';
+const DB_STORE = 'kv';
+const LS_KEY = 'radar-awards-state';
+const THEME_KEY = 'radar-theme';
+const LIB_URLS = {
+  xlsx: 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js',
+  chart: 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js'
+};
+const LIB_TIMEOUT = 12000;
+const PAGE_SIZE = 50;
+const IMPORT_BATCH = 500;
+const MATCH_BATCH = 100;
+const API_TIMEOUT = 20000;
+const AUTO_REFRESH_MS = 24 * 3600000;
+const AUTO_CHECK_MS = 3600000;
+const NON_TECH = 'غير تقني';
+const SAMPLE_TAG = '(تجريبي)';
+
+const CATEGORIES = [
+  'تقنية المعلومات',
+  'الأمن السيبراني',
+  'الذكاء الاصطناعي وتحليل البيانات',
+  'مراكز البيانات والحوسبة السحابية',
+  'تطوير المنصات والتطبيقات',
+  'التحول الرقمي',
+  'الشبكات والاتصالات والبنية التحتية'
+];
+
+const DEFAULT_DICT = {
+  'تقنية المعلومات': ['تقنية المعلومات', 'تقنية معلومات', 'IT', 'حاسب آلي', 'أجهزة حاسب', 'حواسيب', 'خوادم', 'سيرفرات', 'برمجيات', 'رخص برمجيات', 'تراخيص', 'دعم فني تقني', 'software', 'hardware', 'servers', 'licenses', 'Microsoft', 'Oracle'],
+  'الأمن السيبراني': ['سيبراني', 'الأمن السيبراني', 'أمن المعلومات', 'SOC', 'SIEM', 'حماية', 'جدار ناري', 'firewall', 'اختبار اختراق', 'penetration', 'cyber', 'cybersecurity', 'EDR', 'مركز عمليات الأمن'],
+  'الذكاء الاصطناعي وتحليل البيانات': ['ذكاء اصطناعي', 'الذكاء الاصطناعي', 'AI', 'تعلم آلي', 'التعلم الآلي', 'machine learning', 'تحليل البيانات', 'تحليلات', 'البيانات الضخمة', 'big data', 'ذكاء الأعمال', 'BI', 'لوحات المعلومات', 'analytics', 'رؤية حاسوبية'],
+  'مراكز البيانات والحوسبة السحابية': ['سحابة', 'سحابي', 'سحابية', 'Cloud', 'مركز بيانات', 'مراكز البيانات', 'data center', 'datacenter', 'استضافة', 'hosting', 'الحوسبة', 'افتراضية', 'virtualization', 'AWS', 'Azure'],
+  'تطوير المنصات والتطبيقات': ['منصة', 'تطبيق', 'تطبيقات', 'بوابة', 'ERP', 'CRM', 'تطوير برمجيات', 'موقع إلكتروني', 'نظام إلكتروني', 'mobile app', 'portal', 'platform', 'application', 'web'],
+  'التحول الرقمي': ['تحول رقمي', 'التحول الرقمي', 'رقمنة', 'أتمتة', 'digital transformation', 'digitization', 'automation', 'خدمات إلكترونية', 'حكومة إلكترونية', 'e-government', 'رقمية'],
+  'الشبكات والاتصالات والبنية التحتية': ['شبكات', 'الشبكات', 'ألياف', 'ألياف ضوئية', '5G', 'اتصالات', 'network', 'LAN', 'WAN', 'fiber', 'كابلات', 'لاسلكي', 'wifi', 'بنية تحتية تقنية', 'infrastructure']
+};
+
+const STATUS_LABELS = { open: 'مطروحة', awarded: 'مرساة', cancelled: 'ملغاة' };
+const AWARD_STATUS_LABELS = {
+  announced_confirmed: 'معلنة في تداول — مؤكدة',
+  announced_suggested: 'معلنة في تداول — مقترحة',
+  not_announced: 'لم تُعلن بعد',
+  not_listed: 'شركة غير مدرجة'
+};
+const AWARD_STATUS_CLASS = { announced_confirmed: 'ok', announced_suggested: 'info', not_announced: 'warn', not_listed: 'gray' };
+const LINK_STATUS_LABELS = { suggested: 'مقترح', confirmed: 'مؤكد', rejected: 'مرفوض' };
+const LINK_STATUS_CLASS = { suggested: 'info', confirmed: 'ok', rejected: 'danger' };
+
+const DEFAULT_LISTED = [
+  '7010 | الاتصالات السعودية / stc / إس تي سي',
+  '7020 | اتحاد اتصالات / موبايلي / Mobily',
+  '7030 | زين السعودية / Zain KSA',
+  '7040 | اتحاد عذيب للاتصالات / GO Telecom',
+  '7200 | المعمر لأنظمة المعلومات / MIS',
+  '7201 | بحر العرب لأنظمة المعلومات / Arab Sea',
+  '7202 | العربية لخدمات الإنترنت والاتصالات / حلول إس تي سي / stc solutions',
+  '7203 | علم / Elm',
+  '7204 | توبي / العرض المتقن / 2P',
+  '7211 | عزم السعودية للاتصالات وتقنية المعلومات / Azm'
+].join('\n');
+
+const COMPANY_STOPWORDS = ['شركة', 'شركه', 'مؤسسة', 'مؤسسه', 'المحدودة', 'محدودة', 'المحدوده', 'محدوده', 'القابضة', 'قابضة', 'القابضه', 'قابضه',
+  'مساهمة', 'مساهمه', 'ذات', 'مسؤولية', 'مسؤوليه', 'المسؤولية', 'المسؤوليه', 'مسئوليه', 'تجريبي', 'co', 'ltd', 'company', 'inc', 'llc'];
+
+const FIELD_DEFS = {
+  tenders: [
+    { key: 'tenderNo', label: 'رقم المنافسة', syn: ['رقم المنافسة', 'الرقم المرجعي', 'رقم مرجعي', 'المرجع', 'tenderNo', 'tender no', 'tender number', 'reference number', 'reference', 'ref'] },
+    { key: 'title', label: 'اسم المنافسة', required: true, syn: ['اسم المنافسة', 'عنوان المنافسة', 'المنافسة', 'اسم المشروع', 'الاسم', 'العنوان', 'title', 'tender name', 'tender title', 'name'] },
+    { key: 'agency', label: 'الجهة الحكومية', syn: ['الجهة الحكومية', 'الجهة', 'الجهة المالكة', 'الجهة الطارحة', 'agency', 'entity', 'government entity', 'organization'] },
+    { key: 'activity', label: 'النشاط', syn: ['النشاط', 'نشاط المنافسة', 'الأنشطة', 'activity', 'category', 'sector'] },
+    { key: 'pubDate', label: 'تاريخ النشر', syn: ['تاريخ النشر', 'تاريخ الطرح', 'pubDate', 'publish date', 'published date', 'publication date'] },
+    { key: 'closeDate', label: 'تاريخ الإغلاق', syn: ['تاريخ الإغلاق', 'آخر موعد لتقديم العروض', 'آخر موعد', 'closeDate', 'close date', 'closing date', 'deadline'] },
+    { key: 'awardDate', label: 'تاريخ الترسية', syn: ['تاريخ الترسية', 'awardDate', 'award date', 'awarded date'] },
+    { key: 'status', label: 'الحالة', syn: ['الحالة', 'حالة المنافسة', 'status', 'state'] },
+    { key: 'winner', label: 'الشركة الفائزة', syn: ['الشركة الفائزة', 'الفائز', 'المورد', 'الشركة المرسى عليها', 'المتعاقد', 'winner', 'awarded to', 'supplier', 'vendor', 'contractor'] },
+    { key: 'awardValue', label: 'قيمة الترسية', syn: ['قيمة الترسية', 'قيمة العقد', 'القيمة', 'المبلغ', 'awardValue', 'award value', 'contract value', 'value', 'amount'] }
+  ],
+  announcements: [
+    { key: 'company', label: 'الشركة', required: true, syn: ['الشركة', 'اسم الشركة', 'الشركة المعلنة', 'company', 'company name', 'issuer', 'name'] },
+    { key: 'symbol', label: 'الرمز', syn: ['الرمز', 'رمز الشركة', 'رمز السهم', 'symbol', 'ticker', 'code'] },
+    { key: 'annDate', label: 'تاريخ الإعلان', syn: ['تاريخ الإعلان', 'التاريخ', 'annDate', 'announcement date', 'date'] },
+    { key: 'title', label: 'عنوان الإعلان', syn: ['عنوان الإعلان', 'العنوان', 'الإعلان', 'نص الإعلان', 'title', 'headline', 'subject'] },
+    { key: 'counterparty', label: 'الطرف الآخر', syn: ['الطرف الآخر', 'الجهة', 'العميل', 'الجهة المتعاقدة', 'counterparty', 'client', 'customer'] },
+    { key: 'value', label: 'القيمة', syn: ['القيمة', 'قيمة العقد', 'المبلغ', 'value', 'amount', 'contract value'] },
+    { key: 'duration', label: 'المدة', syn: ['المدة', 'مدة العقد', 'duration', 'term', 'period'] },
+    { key: 'impact', label: 'الأثر المالي', syn: ['الأثر المالي', 'الأثر', 'impact', 'financial impact'] },
+    { key: 'url', label: 'الرابط', syn: ['الرابط', 'رابط الإعلان', 'url', 'link'] }
+  ]
+};
+
+const TABLE_TABS = ['tenders', 'awards', 'announcements', 'links'];
+const SHEET_NAMES = { tenders: 'جميع المنافسات', awards: 'الترسيات', announcements: 'إعلانات تداول', links: 'الربط', summary: 'الملخص' };
+
+/* =====================================================================
+   2) أدوات التوحيد والتحويل
+   ===================================================================== */
+function toLatinDigits(s) {
+  return String(s)
+    .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0));
+}
+
+function normalizeText(s) {
+  if (s == null) return '';
+  let t = toLatinDigits(String(s)).toLowerCase();
+  t = t.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '').replace(/\u0640/g, '');
+  t = t.replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+  t = t.replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  return t;
+}
+
+function stripArticle(w) {
+  if (w.length >= 5 && /^(وال|بال|كال|فال)/.test(w)) return w.slice(3);
+  if (w.length >= 5 && w.startsWith('لل')) return w.slice(2);
+  if (w.length >= 4 && w.startsWith('ال')) return w.slice(2);
+  return w;
+}
+
+function normalizeForMatch(s) {
+  const t = normalizeText(s);
+  if (!t) return '';
+  return t.split(' ').map(stripArticle).filter(Boolean).join(' ');
+}
+
+const COMPANY_STOP_SET = new Set(COMPANY_STOPWORDS.map(w => normalizeText(w)));
+
+function normalizeCompany(name) {
+  const t = String(name == null ? '' : name).replace(/\(\s*تجريبي\s*\)/g, ' ');
+  const words = normalizeText(t).split(' ').filter(Boolean)
+    .filter(w => !COMPANY_STOP_SET.has(w))
+    .map(stripArticle)
+    .filter(w => w && !COMPANY_STOP_SET.has(w));
+  return words.join(' ');
+}
+
+const bigramCache = new Map();
+function bigramSet(s) {
+  let v = bigramCache.get(s);
+  if (v) return v;
+  const t = s.replace(/ /g, '');
+  v = new Set();
+  for (let i = 0; i < t.length - 1; i++) v.add(t.slice(i, i + 2));
+  if (bigramCache.size > 50000) bigramCache.clear();
+  bigramCache.set(s, v);
+  return v;
+}
+function diceSets(a, b) {
+  if (!a.size || !b.size) return 0;
+  let inter = 0;
+  for (const x of a) if (b.has(x)) inter++;
+  return (2 * inter) / (a.size + b.size);
+}
+const simCache = new Map();
+function nameSimilarityNorm(na, nb) {
+  if (!na || !nb) return 0;
+  if (na === nb) return 1;
+  const key = na < nb ? na + '\u0001' + nb : nb + '\u0001' + na;
+  const cached = simCache.get(key);
+  if (cached !== undefined) return cached;
+  const words = diceSets(new Set(na.split(' ')), new Set(nb.split(' ')));
+  const grams = diceSets(bigramSet(na), bigramSet(nb));
+  const v = Math.max(words, grams);
+  if (simCache.size > 300000) simCache.clear();
+  simCache.set(key, v);
+  return v;
+}
+function nameSimilarity(a, b) {
+  return nameSimilarityNorm(normalizeCompany(a), normalizeCompany(b));
+}
+
+function parseAmount(input) {
+  if (input == null || input === '') return null;
+  if (typeof input === 'number') return Number.isFinite(input) ? input : null;
+  let s = toLatinDigits(String(input)).replace(/\u066B/g, '.').replace(/[\u066C,،']/g, '');
+  const m = s.match(/-?\d+(?:\.\d+)?/);
+  if (!m) return null;
+  let n = parseFloat(m[0]);
+  if (!Number.isFinite(n)) return null;
+  const words = normalizeText(s);
+  let mult = 1;
+  if (/مليار|billion|\bbn\b/.test(words)) mult = 1e9;
+  else if (/مليون|ملايين|million|\bmn\b/.test(words)) mult = 1e6;
+  else if (/(^|\s)(الف|الاف|thousand|k)(\s|$)/.test(words)) mult = 1e3;
+  return Math.round(n * mult * 100) / 100;
+}
+
+function pad2(n) { return String(n).padStart(2, '0'); }
+function isoFromParts(y, m, d) {
+  if (!(y >= 1900 && y <= 2200 && m >= 1 && m <= 12 && d >= 1 && d <= 31)) return null;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  return y + '-' + pad2(m) + '-' + pad2(d);
+}
+let hijriFormatter = null;
+function hijriParts(date) {
+  if (!hijriFormatter) {
+    hijriFormatter = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', { timeZone: 'UTC', year: 'numeric', month: 'numeric', day: 'numeric' });
+  }
+  const out = {};
+  for (const p of hijriFormatter.formatToParts(date)) {
+    if (p.type === 'year' || p.type === 'month' || p.type === 'day') out[p.type] = parseInt(toLatinDigits(p.value).replace(/\D/g, ''), 10);
+  }
+  return out;
+}
+function hijriToIso(hy, hm, hd) {
+  if (!(hm >= 1 && hm <= 12 && hd >= 1 && hd <= 30 && hy >= 1300 && hy <= 1600)) return null;
+  try {
+    const approx = Date.UTC(622, 6, 19) + ((hy - 1) * 354.36667 + (hm - 1) * 29.5306 + (hd - 1)) * 86400000;
+    for (let off = 0; off <= 60; off++) {
+      for (const sign of off === 0 ? [1] : [1, -1]) {
+        const t = approx + sign * off * 86400000;
+        const p = hijriParts(new Date(t));
+        if (p.year === hy && p.month === hm && p.day === hd) {
+          const d = new Date(t);
+          return isoFromParts(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+        }
+      }
+    }
+  } catch (e) { return null; }
+  return null;
+}
+function ymdToIso(y, m, d) {
+  if (y >= 1300 && y <= 1600) return hijriToIso(y, m, d);
+  return isoFromParts(y, m, d);
+}
+function excelSerialToIso(n) {
+  if (!(n > 20000 && n < 80000)) return null;
+  const d = new Date(Math.round((n - 25569) * 86400000));
+  return isoFromParts(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+}
+const GREG_MONTHS = [
+  ['يناير', 1], ['فبراير', 2], ['مارس', 3], ['ابريل', 4], ['مايو', 5], ['يونيو', 6], ['يونيه', 6], ['يوليو', 7], ['يوليه', 7],
+  ['اغسطس', 8], ['سبتمبر', 9], ['اكتوبر', 10], ['نوفمبر', 11], ['ديسمبر', 12],
+  ['january', 1], ['february', 2], ['march', 3], ['april', 4], ['may', 5], ['june', 6], ['july', 7], ['august', 8], ['september', 9], ['october', 10], ['november', 11], ['december', 12],
+  ['jan', 1], ['feb', 2], ['mar', 3], ['apr', 4], ['jun', 6], ['jul', 7], ['aug', 8], ['sep', 9], ['sept', 9], ['oct', 10], ['nov', 11], ['dec', 12]
+];
+const HIJRI_MONTHS = [
+  ['ربيع الاول', 3], ['ربيع اول', 3], ['ربيع الاخر', 4], ['ربيع الثاني', 4], ['جمادي الاولي', 5], ['جمادي الاخره', 6], ['جمادي الثانيه', 6],
+  ['ذو القعده', 11], ['ذي القعده', 11], ['ذو الحجه', 12], ['ذي الحجه', 12], ['محرم', 1], ['صفر', 2], ['رجب', 7], ['شعبان', 8], ['رمضان', 9], ['شوال', 10]
+];
+function parseDate(input) {
+  if (input == null || input === '') return null;
+  if (input instanceof Date) {
+    if (isNaN(input.getTime())) return null;
+    const d = new Date(input.getTime() + 12 * 3600000);
+    return isoFromParts(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  }
+  if (typeof input === 'number') return excelSerialToIso(input);
+  const s = toLatinDigits(String(input)).trim();
+  if (!s) return null;
+  let m = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(?:$|[T\s])/);
+  if (m) return ymdToIso(+m[1], +m[2], +m[3]);
+  m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})(?:$|\s|هـ|ه)/);
+  if (m) return ymdToIso(+m[3], +m[2], +m[1]);
+  if (/^\d{5}(\.\d+)?$/.test(s)) return excelSerialToIso(parseFloat(s));
+  const n = ' ' + normalizeText(s) + ' ';
+  const yearM = n.match(/\s(\d{4})\s/);
+  if (!yearM) return null;
+  const year = +yearM[1];
+  const rest = n.replace(yearM[0], ' ');
+  const dayM = rest.match(/\s(\d{1,2})\s/);
+  if (!dayM) return null;
+  const day = +dayM[1];
+  for (const [name, num] of HIJRI_MONTHS) {
+    if (n.includes(' ' + name + ' ')) return hijriToIso(year, num, day);
+  }
+  for (const [name, num] of GREG_MONTHS) {
+    if (n.includes(' ' + name + ' ')) return year >= 1300 && year <= 1600 ? hijriToIso(year, num, day) : isoFromParts(year, num, day);
+  }
+  return null;
+}
+
+function hashStr(s) {
+  let h1 = 0x811c9dc5, h2 = 0x01000193 ^ 0x5bd1e995;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193);
+    h2 = Math.imul(h2 ^ c, 0x5bd1e995);
+    h2 ^= h2 >>> 13;
+  }
+  return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36);
+}
+
+function todayRiyadh() {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  } catch (e) {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+function addDaysIso(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+function isoToMs(iso) {
+  if (!iso || typeof iso !== 'string') return NaN;
+  const p = iso.split('-').map(Number);
+  if (p.length !== 3) return NaN;
+  return Date.UTC(p[0], p[1] - 1, p[2]);
+}
+function safeUrl(u) {
+  const s = String(u == null ? '' : u).trim();
+  if (!/^https:\/\//i.test(s)) return '';
+  try { return new URL(s).protocol === 'https:' ? s : ''; } catch (e) { return ''; }
+}
+function cleanStr(v, max) {
+  if (v == null) return '';
+  if (v instanceof Date) return parseDate(v) || '';
+  const s = String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim();
+  return s.length > (max || 2000) ? s.slice(0, max || 2000) : s;
+}
+function escapeFormula(s) {
+  return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+}
+function yieldTick() { return new Promise(r => setTimeout(r, 0)); }
+
+/* =====================================================================
+   3) التخزين (الحالة، الحفظ، البذر)
+   ===================================================================== */
+const listeners = {};
+function on(evt, fn) { (listeners[evt] = listeners[evt] || []).push(fn); }
+function emit(evt, payload) {
+  for (const fn of listeners[evt] || []) {
+    try { fn(payload); } catch (e) { /* لا نسمح لمستمع بإيقاف التدفق */ }
+  }
+}
+
+function defaultFilters() {
+  return { q: '', category: '', activity: '', agency: '', dateFrom: '', dateTo: '', valueMin: '', valueMax: '', status: '', awardStatus: '', linkStatus: '', showNonTech: true, sortKey: '_date', sortDir: 'desc' };
+}
+function defaultSettings() {
+  return { dict: JSON.parse(JSON.stringify(DEFAULT_DICT)), listed: DEFAULT_LISTED, apiUrl: 'https://raw.githubusercontent.com/hamato111888/radar-feed/main/data/data.json', autoRefresh: true, theme: 'system' };
+}
+
+const state = {
+  schemaVersion: SCHEMA_VERSION,
+  tenders: [],
+  announcements: [],
+  links: [],
+  settings: defaultSettings(),
+  mappings: { tenders: null, announcements: null },
+  filters: { tenders: defaultFilters(), awards: defaultFilters(), announcements: defaultFilters(), links: defaultFilters() },
+  lastVisit: null,
+  lastRefresh: null,
+  prevVisit: null,
+  seeded: false,
+  match: [],
+  matchMap: new Map(),
+  libs: { xlsx: false, chart: false },
+  storageMode: 'memory'
+};
+let dataVersion = 0;
+function bump() { dataVersion++; }
+
+const Store = (function () {
+  let db = null;
+  let mode = 'memory';
+  function lsAvailable() {
+    try { localStorage.setItem('__radar_t', '1'); localStorage.removeItem('__radar_t'); return true; } catch (e) { return false; }
+  }
+  function openDb() {
+    return new Promise(resolve => {
+      try {
+        if (typeof indexedDB === 'undefined') return resolve(null);
+        const rq = indexedDB.open(DB_NAME, 1);
+        rq.onupgradeneeded = () => { try { rq.result.createObjectStore(DB_STORE); } catch (e) { /* موجود */ } };
+        rq.onsuccess = () => resolve(rq.result);
+        rq.onerror = () => resolve(null);
+        rq.onblocked = () => resolve(null);
+      } catch (e) { resolve(null); }
+    });
+  }
+  function idbGet() {
+    return new Promise((resolve, reject) => {
+      try {
+        const rq = db.transaction(DB_STORE, 'readonly').objectStore(DB_STORE).get('state');
+        rq.onsuccess = () => resolve(rq.result || null);
+        rq.onerror = () => reject(rq.error);
+      } catch (e) { reject(e); }
+    });
+  }
+  function idbPut(v) {
+    return new Promise((resolve, reject) => {
+      try {
+        const tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).put(v, 'state');
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+      } catch (e) { reject(e); }
+    });
+  }
+  async function init() {
+    db = await openDb();
+    mode = db ? 'idb' : (lsAvailable() ? 'ls' : 'memory');
+    return mode;
+  }
+  async function load() {
+    if (mode === 'idb') {
+      try { const v = await idbGet(); if (v) return v; } catch (e) { /* ننتقل للاحتياط */ }
+    }
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) { /* لا شيء محفوظ */ }
+    return null;
+  }
+  async function save(obj) {
+    if (mode === 'idb') {
+      try { await idbPut(obj); return 'idb'; } catch (e) { mode = lsAvailable() ? 'ls' : 'memory'; }
+    }
+    if (mode === 'ls') {
+      try { localStorage.setItem(LS_KEY, JSON.stringify(obj)); return 'ls'; } catch (e) {
+        throw new Error('تعذر الحفظ: مساحة التخزين في المتصفح ممتلئة. صدّر نسخة احتياطية ثم امسح بعض البيانات.');
+      }
+    }
+    return 'memory';
+  }
+  return { init, load, save, get mode() { return mode; } };
+})();
+
+function snapshot() {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    tenders: state.tenders,
+    announcements: state.announcements,
+    links: state.links,
+    settings: state.settings,
+    mappings: state.mappings,
+    filters: state.filters,
+    lastVisit: state.lastVisit,
+    lastRefresh: state.lastRefresh,
+    seeded: state.seeded
+  };
+}
+let saveTimer = null;
+let savePromise = Promise.resolve();
+let saveDirty = false;
+function scheduleSave() {
+  saveDirty = true;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { saveTimer = null; doSave(); }, 300);
+}
+function doSave() {
+  saveDirty = false;
+  let snap;
+  try { snap = JSON.parse(JSON.stringify(snapshot())); } catch (e) { snap = snapshot(); }
+  savePromise = savePromise.then(() => Store.save(snap)).then(mode => { state.storageMode = mode; })
+    .catch(err => emit('message', { text: err && err.message ? err.message : 'تعذر الحفظ لسبب غير معروف.', type: 'error' }));
+  return savePromise;
+}
+async function flush() {
+  try { await matchQueue; } catch (e) { /* الربط فشل؛ نحفظ ما لدينا */ }
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; return doSave(); }
+  if (saveDirty) return doSave();
+  return savePromise;
+}
+
+function sanitizeTender(o) {
+  if (!o || typeof o !== 'object') return null;
+  const title = cleanStr(o.title, 1000);
+  if (!title) return null;
+  const status = ['open', 'awarded', 'cancelled'].includes(o.status) ? o.status : 'open';
+  const t = {
+    id: cleanStr(o.id, 200) || 'h' + hashStr(normalizeText(title) + '|' + normalizeText(o.agency) + '|' + cleanStr(o.pubDate)),
+    tenderNo: cleanStr(o.tenderNo, 200), title, agency: cleanStr(o.agency, 500), activity: cleanStr(o.activity, 500),
+    pubDate: parseDate(o.pubDate) || '', closeDate: parseDate(o.closeDate) || '', awardDate: parseDate(o.awardDate) || '',
+    status, winner: cleanStr(o.winner, 500), awardValue: parseAmount(o.awardValue),
+    categories: Array.isArray(o.categories) ? o.categories.map(c => cleanStr(c, 100)).filter(Boolean) : [],
+    importedAt: cleanStr(o.importedAt, 40) || new Date().toISOString(), source: cleanStr(o.source, 40) || 'file', sample: o.sample === true
+  };
+  if (!t.categories.length) t.categories = classify(t.title + ' ' + t.activity);
+  return t;
+}
+function sanitizeAnnouncement(o) {
+  if (!o || typeof o !== 'object') return null;
+  const company = cleanStr(o.company, 500);
+  if (!company) return null;
+  const a = {
+    id: cleanStr(o.id, 200), company, symbol: cleanStr(o.symbol, 20), annDate: parseDate(o.annDate) || '', title: cleanStr(o.title, 2000),
+    counterparty: cleanStr(o.counterparty, 500), value: parseAmount(o.value), duration: cleanStr(o.duration, 100), impact: cleanStr(o.impact, 1000),
+    url: safeUrl(o.url), categories: Array.isArray(o.categories) ? o.categories.map(c => cleanStr(c, 100)).filter(Boolean) : [],
+    importedAt: cleanStr(o.importedAt, 40) || new Date().toISOString(), sample: o.sample === true
+  };
+  if (!a.id) a.id = 'a' + hashStr(normalizeText(a.company) + '|' + a.annDate + '|' + normalizeText(a.title));
+  if (!a.categories.length) a.categories = classify(a.title + ' ' + a.counterparty);
+  return a;
+}
+function sanitizeLink(o) {
+  if (!o || typeof o !== 'object') return null;
+  if (!['suggested', 'confirmed', 'rejected'].includes(o.linkStatus)) return null;
+  const tenderId = cleanStr(o.tenderId, 200), announcementId = cleanStr(o.announcementId, 200);
+  if (!tenderId || !announcementId) return null;
+  const score = Math.max(0, Math.min(100, Math.round(Number(o.score) || 0)));
+  return { tenderId, announcementId, score, linkStatus: o.linkStatus };
+}
+function validateStateShape(obj) {
+  return !!obj && typeof obj === 'object' && typeof obj.schemaVersion === 'number' && Array.isArray(obj.tenders) && Array.isArray(obj.announcements);
+}
+function migrate(obj) {
+  /* الإصدار 2: عرض جميع المنافسات افتراضيًا (التقنية وغير التقنية) */
+  if ((obj.schemaVersion || 1) < 2 && obj.filters && typeof obj.filters === 'object') {
+    for (const tab of TABLE_TABS) if (obj.filters[tab] && typeof obj.filters[tab] === 'object') obj.filters[tab].showNonTech = true;
+  }
+  return obj;
+}
+function hydrate(obj, keepSettings) {
+  obj = migrate(obj);
+  if (!keepSettings) {
+    const s = obj.settings && typeof obj.settings === 'object' ? obj.settings : {};
+    const dict = {};
+    for (const c of CATEGORIES) {
+      const list = s.dict && Array.isArray(s.dict[c]) ? s.dict[c].map(x => cleanStr(x, 100)).filter(Boolean) : DEFAULT_DICT[c].slice();
+      dict[c] = list;
+    }
+    state.settings = {
+      dict,
+      listed: typeof s.listed === 'string' ? s.listed.slice(0, 200000) : DEFAULT_LISTED,
+      apiUrl: typeof s.apiUrl === 'string' ? s.apiUrl.slice(0, 2000) : '',
+      autoRefresh: s.autoRefresh !== false,
+      theme: ['system', 'light', 'dark'].includes(s.theme) ? s.theme : 'system'
+    };
+    compiledDict = null;
+    const mp = obj.mappings && typeof obj.mappings === 'object' ? obj.mappings : {};
+    state.mappings = {
+      tenders: mp.tenders && typeof mp.tenders === 'object' ? mp.tenders : null,
+      announcements: mp.announcements && typeof mp.announcements === 'object' ? mp.announcements : null
+    };
+    const f = obj.filters && typeof obj.filters === 'object' ? obj.filters : {};
+    for (const tab of TABLE_TABS) state.filters[tab] = Object.assign(defaultFilters(), f[tab] && typeof f[tab] === 'object' ? f[tab] : {});
+    state.lastVisit = typeof obj.lastVisit === 'string' ? obj.lastVisit : null;
+    state.seeded = obj.seeded !== false;
+    state.lastRefresh = typeof obj.lastRefresh === 'string' ? obj.lastRefresh : null;
+  }
+  const seenT = new Map();
+  for (const o of obj.tenders) { const t = sanitizeTender(o); if (t) seenT.set(t.id, t); }
+  const seenA = new Map();
+  for (const o of obj.announcements) { const a = sanitizeAnnouncement(o); if (a) seenA.set(a.id, a); }
+  state.tenders = [...seenT.values()];
+  state.announcements = [...seenA.values()];
+  state.links = (Array.isArray(obj.links) ? obj.links : []).map(sanitizeLink).filter(Boolean);
+  state.match = [];
+  state.matchMap = new Map();
+  bump();
+}
+
+function seedSampleData() {
+  const T = todayRiyadh();
+  const d = n => addDaysIso(T, n);
+  const now = new Date().toISOString();
+  const tender = (o) => {
+    const t = Object.assign({ tenderNo: '', activity: '', closeDate: '', awardDate: '', winner: '', awardValue: null, source: 'sample', sample: true, importedAt: now }, o);
+    t.id = t.tenderNo || 'h' + hashStr(normalizeText(t.title) + '|' + normalizeText(t.agency) + '|' + t.pubDate);
+    t.categories = classify(t.title + ' ' + t.activity);
+    return t;
+  };
+  const ann = (o) => {
+    const a = Object.assign({ impact: '', url: '', sample: true, importedAt: now }, o);
+    a.id = 'a' + hashStr(normalizeText(a.company) + '|' + a.annDate + '|' + normalizeText(a.title));
+    a.categories = classify(a.title + ' ' + a.counterparty);
+    return a;
+  };
+  state.tenders = [
+    tender({ tenderNo: 'DEMO-1001', title: 'تطوير بوابة الخدمات الإلكترونية الموحدة وتطبيق الجوال', agency: 'وزارة الخدمات الرقمية (تجريبي)', activity: 'تقنية المعلومات', pubDate: d(-70), closeDate: d(-45), awardDate: d(-20), status: 'awarded', winner: 'شركة الأفق الرقمي للحلول (تجريبي)', awardValue: 4850000 }),
+    tender({ tenderNo: 'DEMO-1002', title: 'تشغيل مركز عمليات الأمن السيبراني SOC وإدارة SIEM', agency: 'هيئة البيانات الوطنية (تجريبي)', activity: 'الأمن السيبراني', pubDate: d(-90), closeDate: d(-60), awardDate: d(-35), status: 'awarded', winner: 'شركة درع السحابة للأمن السيبراني (تجريبي)', awardValue: 7200000 }),
+    tender({ tenderNo: 'DEMO-1003', title: 'منصة تحليل البيانات بالذكاء الاصطناعي والتعلم الآلي', agency: 'أمانة المدينة الذكية (تجريبي)', activity: 'تحليل البيانات', pubDate: d(-60), closeDate: d(-30), awardDate: d(-10), status: 'awarded', winner: 'شركة نبراس للذكاء الاصطناعي (تجريبي)', awardValue: 3100000 }),
+    tender({ tenderNo: 'DEMO-1004', title: 'تمديد شبكات الألياف الضوئية وتحديث البنية التحتية للاتصالات 5G', agency: 'الهيئة العامة للنقل (تجريبي)', activity: 'الاتصالات', pubDate: d(-110), closeDate: d(-80), awardDate: d(-50), status: 'awarded', winner: 'شركة مدار للشبكات والاتصالات (تجريبي)', awardValue: 10000000 }),
+    tender({ tenderNo: 'DEMO-1005', title: 'نقل الأنظمة إلى الحوسبة السحابية وتشغيل مركز البيانات الاحتياطي', agency: 'وزارة الصحة الرقمية (تجريبي)', activity: 'الحوسبة السحابية', pubDate: d(-45), closeDate: d(-25), awardDate: d(-5), status: 'awarded', winner: 'شركة ركائز البيانات (تجريبي)', awardValue: 6400000 }),
+    tender({ tenderNo: 'DEMO-1006', title: 'التحول الرقمي وأتمتة الإجراءات وتطبيق نظام ERP', agency: 'مؤسسة التدريب التقني (تجريبي)', activity: 'التحول الرقمي', pubDate: d(-75), closeDate: d(-50), awardDate: d(-25), status: 'awarded', winner: 'مؤسسة بوابة الإتقان للبرمجيات (تجريبي)', awardValue: 1750000 }),
+    tender({ tenderNo: 'DEMO-1007', title: 'توريد خوادم وأجهزة حاسب لمركز البيانات', agency: 'جامعة المستقبل (تجريبي)', activity: 'تقنية المعلومات', pubDate: d(0), closeDate: d(20), status: 'open' }),
+    tender({ tenderNo: 'DEMO-1008', title: 'تطوير تطبيق جوال لخدمات المستفيدين', agency: 'هيئة الإسكان الميسر (تجريبي)', activity: 'تطوير التطبيقات', pubDate: d(-3), closeDate: d(25), status: 'open' }),
+    tender({ tenderNo: 'DEMO-1009', title: 'صيانة المباني وأعمال النظافة', agency: 'أمانة المدينة الذكية (تجريبي)', activity: 'صيانة وتشغيل', pubDate: d(-40), closeDate: d(-20), status: 'cancelled' }),
+    tender({ tenderNo: 'DEMO-1010', title: 'توريد أثاث مكتبي', agency: 'جامعة المستقبل (تجريبي)', activity: 'توريدات', pubDate: d(-2), closeDate: d(18), status: 'open' })
+  ];
+  state.announcements = [
+    ann({ company: 'شركة الأفق الرقمي للحلول (تجريبي)', symbol: '9901', annDate: d(-15), title: 'تعلن شركة الأفق الرقمي للحلول (تجريبي) عن توقيع عقد تطوير بوابة الخدمات الإلكترونية مع وزارة الخدمات الرقمية (تجريبي)', counterparty: 'وزارة الخدمات الرقمية (تجريبي)', value: 4850000, duration: '24 شهرًا' }),
+    ann({ company: 'شركة درع السحابة للأمن السيبراني (تجريبي)', symbol: '9902', annDate: d(-30), title: 'تعلن شركة درع السحابة للأمن السيبراني (تجريبي) عن ترسية مشروع تشغيل مركز عمليات الأمن السيبراني', counterparty: 'هيئة البيانات الوطنية (تجريبي)', value: 7200000, duration: '36 شهرًا' }),
+    ann({ company: 'شركة نبراس للذكاء الاصطناعي (تجريبي)', symbol: '9903', annDate: d(-8), title: 'تعلن شركة نبراس للذكاء الاصطناعي (تجريبي) عن توقيع عقد منصة تحليل البيانات', counterparty: 'أمانة المدينة الذكية (تجريبي)', value: 3150000, duration: '18 شهرًا' }),
+    ann({ company: 'شركة مدار للشبكات والاتصالات (تجريبي)', symbol: '9904', annDate: d(-44), title: 'تعلن شركة مدار للشبكات والاتصالات (تجريبي) عن توقيع عقد تمديد شبكات الألياف الضوئية', counterparty: 'الهيئة العامة للنقل (تجريبي)', value: 12500000, duration: 'سنتين' }),
+    ann({ company: 'شركة سحاب الشرق للحوسبة (تجريبي)', symbol: '9906', annDate: d(-12), title: 'تعلن شركة سحاب الشرق للحوسبة (تجريبي) عن توقيع عقد خدمات سحابية مع بنك التنمية (تجريبي)', counterparty: 'بنك التنمية (تجريبي)', value: 2300000, duration: '12 شهرًا' })
+  ];
+  const demoListed = [
+    '9901 | شركة الأفق الرقمي للحلول (تجريبي)',
+    '9902 | شركة درع السحابة للأمن السيبراني (تجريبي)',
+    '9903 | شركة نبراس للذكاء الاصطناعي (تجريبي)',
+    '9904 | شركة مدار للشبكات والاتصالات (تجريبي)',
+    '9905 | شركة ركائز البيانات (تجريبي)',
+    '9906 | شركة سحاب الشرق للحوسبة (تجريبي)'
+  ];
+  const current = state.settings.listed.split('\n').filter(l => !l.includes(SAMPLE_TAG));
+  state.settings.listed = current.concat(demoListed).join('\n');
+  state.links = [];
+  state.seeded = true;
+  bump();
+}
+
+/* =====================================================================
+   4) الاستيراد والتحليل
+   ===================================================================== */
+const FIELD_SYN_N = {};
+for (const kind of Object.keys(FIELD_DEFS)) {
+  FIELD_SYN_N[kind] = FIELD_DEFS[kind].map(d => ({ key: d.key, syn: [...new Set(d.syn.map(normalizeForMatch).filter(Boolean))] }));
+}
+
+function decodeText(u8) {
+  let bytes = u8;
+  if (bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) bytes = bytes.subarray(3);
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch (e) {
+    try { return new TextDecoder('windows-1256').decode(bytes); } catch (e2) {
+      throw new Error('تعذر قراءة ترميز الملف: احفظه بترميز UTF-8 ثم أعد رفعه.');
+    }
+  }
+}
+function countOutsideQuotes(line, ch) {
+  let q = false, c = 0;
+  for (const x of line) { if (x === '"') q = !q; else if (!q && x === ch) c++; }
+  return c;
+}
+function parseCsv(text) {
+  text = String(text).replace(/^\uFEFF/, '');
+  const nl = text.indexOf('\n');
+  const first = nl >= 0 ? text.slice(0, nl) : text;
+  let delim = ',', best = -1;
+  for (const d of [',', ';', '\t', '؛']) {
+    const c = countOutsideQuotes(first, d);
+    if (c > best) { best = c; delim = d; }
+  }
+  const rows = [];
+  let row = [], field = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; } else q = false;
+      } else field += ch;
+    } else if (ch === '"' && field === '') q = true;
+    else if (ch === delim) { row.push(field); field = ''; }
+    else if (ch === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+    else if (ch !== '\r') field += ch;
+  }
+  if (field !== '' || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
+function matrixToRows(matrix) {
+  const isEmpty = r => !r || r.every(c => c == null || String(c).trim() === '');
+  let start = 0;
+  while (start < matrix.length && isEmpty(matrix[start])) start++;
+  if (start >= matrix.length) throw new Error('الملف فارغ: لا يحتوي صف عناوين ولا بيانات.');
+  const seen = new Map();
+  const headers = matrix[start].map((h, i) => {
+    let name = cleanStr(h, 200) || ('عمود ' + (i + 1));
+    const n = seen.get(name) || 0;
+    seen.set(name, n + 1);
+    if (n) name = name + ' (' + (n + 1) + ')';
+    return name;
+  });
+  const rows = [];
+  for (let r = start + 1; r < matrix.length; r++) {
+    const line = matrix[r];
+    if (isEmpty(line)) continue;
+    const o = {};
+    headers.forEach((h, i) => { o[h] = line[i] == null ? '' : line[i]; });
+    rows.push(o);
+  }
+  return { headers, rows };
+}
+async function readFile(file) {
+  const name = String(file && file.name || '').toLowerCase();
+  const ext = name.includes('.') ? name.split('.').pop() : '';
+  if (!['csv', 'xlsx', 'xls', 'txt'].includes(ext)) {
+    throw new Error('الملف ليس CSV أو XLSX: احفظ البيانات بإحدى الصيغتين ثم أعد الرفع.');
+  }
+  const u8 = new Uint8Array(await file.arrayBuffer());
+  if (!u8.length) throw new Error('الملف فارغ: اختر ملفًا يحتوي بيانات.');
+  const isZip = u8[0] === 0x50 && u8[1] === 0x4B;
+  const isPdf = u8[0] === 0x25 && u8[1] === 0x50 && u8[2] === 0x44 && u8[3] === 0x46;
+  const isOle = u8[0] === 0xD0 && u8[1] === 0xCF;
+  if (isPdf) throw new Error('الملف ليس CSV أو XLSX (يبدو أنه PDF): صدّر البيانات من المصدر بصيغة CSV أو XLSX.');
+  let matrix;
+  if ((ext === 'csv' || ext === 'txt') && !isZip && !isOle) {
+    const text = decodeText(u8);
+    if (/\u0000/.test(text.slice(0, 2000))) throw new Error('الملف ليس CSV نصيًا صالحًا: احفظه كـ CSV UTF-8 ثم أعد الرفع.');
+    matrix = parseCsv(text);
+  } else {
+    if (!window.XLSX) throw new Error('تعذر قراءة ملف Excel لأن مكتبة SheetJS لم تُحمّل: احفظ الملف بصيغة CSV وأعد رفعه.');
+    try {
+      const wb = window.XLSX.read(u8, { type: 'array', cellDates: true });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      matrix = window.XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+    } catch (e) {
+      throw new Error('تعذر قراءة ملف Excel: قد يكون تالفًا أو محميًا بكلمة مرور. جرّب حفظه بصيغة CSV.');
+    }
+  }
+  return matrixToRows(matrix);
+}
+
+function collectHeaders(objs) {
+  const set = new Set();
+  for (const o of objs.slice(0, 200)) for (const k of Object.keys(o)) set.add(k);
+  return [...set];
+}
+function autoMap(kind, headers, saved) {
+  const defs = FIELD_SYN_N[kind];
+  const map = {};
+  const used = new Set();
+  if (saved && typeof saved === 'object') {
+    for (const d of defs) {
+      const h = saved[d.key];
+      if (h && headers.includes(h) && !used.has(h)) { map[d.key] = h; used.add(h); }
+    }
+  }
+  const nh = headers.map(h => ({ h, n: normalizeForMatch(h) }));
+  for (const d of defs) {
+    if (map[d.key]) continue;
+    const hit = nh.find(x => !used.has(x.h) && d.syn.includes(x.n));
+    if (hit) { map[d.key] = hit.h; used.add(hit.h); }
+  }
+  const cands = [];
+  for (const x of nh) {
+    if (used.has(x.h) || !x.n) continue;
+    for (const d of defs) {
+      if (map[d.key]) continue;
+      let best = 0;
+      for (const s of d.syn) if (s.length >= 3 && x.n.includes(s) && s.length > best) best = s.length;
+      if (best) cands.push({ h: x.h, key: d.key, len: best });
+    }
+  }
+  cands.sort((a, b) => b.len - a.len);
+  for (const c of cands) {
+    if (map[c.key] || used.has(c.h)) continue;
+    map[c.key] = c.h;
+    used.add(c.h);
+  }
+  return map;
+}
+function parseStatus(v, winner) {
+  const n = normalizeText(v);
+  if (n) {
+    if (/ملغ|الغاء|cancel/.test(n)) return 'cancelled';
+    if (/مرس|ترسيه|award/.test(n)) return 'awarded';
+    if (/مطروح|open|قائم|جار|متاح/.test(n)) return 'open';
+  }
+  return winner ? 'awarded' : 'open';
+}
+function makeTenderId(tenderNo, title, agency, pubDate) {
+  return tenderNo || 'h' + hashStr(normalizeText(title) + '|' + normalizeText(agency) + '|' + (pubDate || ''));
+}
+function makeAnnouncementId(company, annDate, title) {
+  return 'a' + hashStr(normalizeText(company) + '|' + (annDate || '') + '|' + normalizeText(title));
+}
+function rowToTender(get, ctx, source, now) {
+  const title = cleanStr(get('title'), 1000);
+  if (!title) { ctx.skipped++; return null; }
+  let bad = false;
+  const dateOf = key => {
+    const v = get(key);
+    if (v == null || v === '') return '';
+    const iso = parseDate(v);
+    if (!iso) { bad = true; return ''; }
+    return iso;
+  };
+  const pubDate = dateOf('pubDate'), closeDate = dateOf('closeDate'), awardDate = dateOf('awardDate');
+  if (bad) ctx.badDates++;
+  const winner = cleanStr(get('winner'), 500);
+  const agency = cleanStr(get('agency'), 500);
+  const activity = cleanStr(get('activity'), 500);
+  const tenderNo = cleanStr(get('tenderNo'), 200);
+  const rawValue = get('awardValue');
+  return {
+    id: makeTenderId(tenderNo, title, agency, pubDate), tenderNo, title, agency, activity, pubDate, closeDate, awardDate,
+    status: (cleanStr(get('status')) || winner) ? parseStatus(get('status'), winner) : '', winner, awardValue: parseAmount(rawValue),
+    categories: classify(title + ' ' + activity), importedAt: now, source, sample: false
+  };
+}
+function rowToAnnouncement(get, ctx, now) {
+  const company = cleanStr(get('company'), 500);
+  if (!company) { ctx.skipped++; return null; }
+  const rawDate = get('annDate');
+  let annDate = '';
+  if (rawDate != null && rawDate !== '') {
+    annDate = parseDate(rawDate) || '';
+    if (!annDate) ctx.badDates++;
+  }
+  const title = cleanStr(get('title'), 2000);
+  const counterparty = cleanStr(get('counterparty'), 500);
+  return {
+    id: makeAnnouncementId(company, annDate, title), company, symbol: cleanStr(get('symbol'), 20), annDate, title, counterparty,
+    value: parseAmount(get('value')), duration: cleanStr(get('duration'), 100), impact: cleanStr(get('impact'), 1000),
+    url: safeUrl(get('url')), categories: classify(title + ' ' + counterparty), importedAt: now, sample: false
+  };
+}
+function upsertRecord(kind, rec, index, ctx) {
+  const list = kind === 'tenders' ? state.tenders : state.announcements;
+  const pos = index.get(rec.id);
+  if (pos === undefined) {
+    if (kind === 'tenders' && !rec.status) rec.status = 'open';
+    index.set(rec.id, list.length);
+    list.push(rec);
+    ctx.added++;
+    return;
+  }
+  const ex = list[pos];
+  const merged = Object.assign({}, ex);
+  let changed = false;
+  for (const k of Object.keys(rec)) {
+    if (k === 'id' || k === 'importedAt' || k === 'categories' || k === 'sample') continue;
+    const v = rec[k];
+    if (v === '' || v == null) continue;
+    if (merged[k] !== v) { merged[k] = v; changed = true; }
+  }
+  if (changed) {
+    merged.categories = kind === 'tenders' ? classify(merged.title + ' ' + merged.activity) : classify(merged.title + ' ' + merged.counterparty);
+    merged.importedAt = rec.importedAt;
+    merged.sample = false;
+    list[pos] = merged;
+    ctx.updated++;
+  } else {
+    ctx.unchanged++;
+  }
+}
+async function importRows(kind, rows, mapping, opts) {
+  opts = opts || {};
+  if (kind !== 'tenders' && kind !== 'announcements') throw new Error('نوع البيانات غير معروف: استخدم tenders أو announcements.');
+  if (!Array.isArray(rows)) throw new Error('البيانات يجب أن تكون مصفوفة صفوف.');
+  const objs = rows.filter(r => r && typeof r === 'object' && !Array.isArray(r));
+  const headers = collectHeaders(objs);
+  const map = mapping && typeof mapping === 'object' ? mapping : autoMap(kind, headers, state.mappings[kind]);
+  const req = kind === 'tenders' ? 'title' : 'company';
+  if (objs.length && (!map[req] || !headers.includes(map[req]))) {
+    throw new Error(kind === 'tenders'
+      ? 'لم يُعثر على عمود الاسم (اسم المنافسة): اختر العمود يدويًا في نافذة مطابقة الأعمدة.'
+      : 'لم يُعثر على عمود اسم الشركة: اختر العمود يدويًا في نافذة مطابقة الأعمدة.');
+  }
+  const ctx = { added: 0, updated: 0, unchanged: 0, skipped: rows.length - objs.length, badDates: 0, total: rows.length };
+  const list = kind === 'tenders' ? state.tenders : state.announcements;
+  const index = new Map(list.map((r, i) => [r.id, i]));
+  const now = new Date().toISOString();
+  const source = opts.source || 'file';
+  for (let i = 0; i < objs.length; i += IMPORT_BATCH) {
+    const end = Math.min(objs.length, i + IMPORT_BATCH);
+    for (let j = i; j < end; j++) {
+      const row = objs[j];
+      const get = key => (map[key] ? row[map[key]] : undefined);
+      try {
+        const rec = kind === 'tenders' ? rowToTender(get, ctx, source, now) : rowToAnnouncement(get, ctx, now);
+        if (rec) upsertRecord(kind, rec, index, ctx);
+      } catch (e) {
+        ctx.skipped++;
+      }
+    }
+    emit('progress', { label: 'جارٍ الاستيراد', done: end, total: objs.length });
+    await yieldTick();
+  }
+  emit('progress', null);
+  bump();
+  scheduleSave();
+  emit('change');
+  await runMatching();
+  return ctx;
+}
+
+function parseAnnouncementText(text) {
+  const blocks = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split(/\n[ \t\u00A0]*\n/).map(b => b.trim()).filter(Boolean);
+  const out = [];
+  const now = new Date().toISOString();
+  const monthAlt = GREG_MONTHS.slice(0, 14).map(m => m[0]).concat(['أبريل', 'إبريل', 'أغسطس', 'أكتوبر']).join('|');
+  for (const raw of blocks) {
+    const b = toLatinDigits(raw).replace(/\s+/g, ' ').trim();
+    const cm = b.match(/تعلن\s+(شركة\s+.+?)\s+عن(?=\s|$)/) || b.match(/تعلن\s+(.+?)\s+عن(?=\s|$)/);
+    if (!cm) continue;
+    const company = cm[1].trim().replace(/[،,.:;]+$/, '');
+    if (!company) continue;
+    const after = b.slice(cm.index + cm[0].length);
+    let counterparty = '';
+    const cp = (' ' + after).match(/\s(?:مع|لصالح|من\s+قبل|من)\s+(.+?)(?=\s*[،,.؛;:<\n]|\s+بقيمة|\s+لمدة|$)/);
+    if (cp) counterparty = cp[1].trim();
+    let value = null;
+    for (const vm of b.matchAll(/(\d[\d,\u066C]*(?:\.\d+)?)\s*(مليار|مليون|ملايين|ألف|الف)?\s*(ريال|ر\.س)?/g)) {
+      if (vm[2] || vm[3]) { value = parseAmount(vm[1] + ' ' + (vm[2] || '')); break; }
+    }
+    let duration = '';
+    const dm = b.match(/لمدة\s+([^<>.,،؛;:!?()\[\]"\n]+)/);
+    if (dm) {
+      const words = [];
+      for (const w of dm[1].trim().split(/\s+/)) { if (words.length >= 4 || /\d{4}|\d+[\/-]\d+/.test(w)) break; words.push(w); }
+      duration = words.join(' ');
+    }
+    let annDate = '';
+    const dPatterns = [/\d{4}-\d{1,2}-\d{1,2}/, /\d{1,2}\/\d{1,2}\/\d{4}/, new RegExp('\\d{1,2}\\s+(?:' + monthAlt + ')\\s+\\d{4}')];
+    for (const re of dPatterns) {
+      const m = b.match(re);
+      if (m) { const iso = parseDate(m[0]); if (iso) { annDate = iso; break; } }
+    }
+    let symbol = '';
+    const sm = b.match(/(?:رمز(?:ها)?|الرمز|symbol)\s*[:：]?\s*\(?(\d{4})\)?/i) || b.match(/\((\d{4})\)/);
+    if (sm) symbol = sm[1];
+    const title = b.length > 300 ? b.slice(0, 300) + '…' : b;
+    out.push({
+      id: makeAnnouncementId(company, annDate, title), company, symbol, annDate, title, counterparty, value, duration,
+      impact: '', url: '', categories: classify(title + ' ' + counterparty), importedAt: now, sample: false
+    });
+  }
+  return out;
+}
+
+async function fetchApi(url) {
+  const u = String(url || '').trim();
+  if (!/^https:\/\//i.test(u) && !/^http:\/\/localhost(:\d+)?(\/|$|\?)/i.test(u)) {
+    throw new Error('رابط API غير صالح: يجب أن يبدأ بـ https:// أو http://localhost. عدّله من الإعدادات.');
+  }
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), API_TIMEOUT);
+  try {
+    let res;
+    try {
+      res = await fetch(u, { method: 'GET', signal: ctl.signal, credentials: 'omit', cache: 'no-store', headers: { Accept: 'application/json' } });
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw new Error('انتهت مهلة الاتصال (20 ثانية): تحقق من الرابط أو من توفر الخادم.');
+      throw new Error('تعذر الاتصال بالرابط: تحقق من CORS في الخادم، ومن اتصال الشبكة، ومن صحة الرابط.');
+    }
+    if (!res.ok) throw new Error('أعاد الخادم الحالة ' + res.status + ': تحقق من الرابط أو من صلاحيات الوصول.');
+    let txt;
+    try { txt = await res.text(); } catch (e) {
+      if (e && e.name === 'AbortError') throw new Error('انتهت مهلة الاتصال (20 ثانية) أثناء تنزيل البيانات.');
+      throw new Error('انقطع الاتصال أثناء تنزيل البيانات: أعد المحاولة.');
+    }
+    let data;
+    try { data = JSON.parse(txt); } catch (e) {
+      throw new Error('الاستجابة ليست JSON صالحًا: تأكد أن الرابط يعيد {"tenders": [...], "announcements": [...]}.');
+    }
+    if (!data || typeof data !== 'object' || (!Array.isArray(data.tenders) && !Array.isArray(data.announcements))) {
+      throw new Error('بنية JSON غير متوقعة: يجب أن تحتوي على tenders أو announcements كمصفوفات.');
+    }
+    return { tenders: Array.isArray(data.tenders) ? data.tenders : [], announcements: Array.isArray(data.announcements) ? data.announcements : [] };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function validateBackup(obj) {
+  if (!validateStateShape(obj)) throw new Error('ملف النسخة الاحتياطية غير صالح: يجب أن يحتوي على schemaVersion وtenders وannouncements.');
+  if (obj.schemaVersion > SCHEMA_VERSION) throw new Error('النسخة الاحتياطية من إصدار أحدث (' + obj.schemaVersion + ') من هذه المنصة.');
+  return {
+    tenders: obj.tenders.filter(o => sanitizeTender(o)).length,
+    announcements: obj.announcements.filter(o => sanitizeAnnouncement(o)).length,
+    links: (Array.isArray(obj.links) ? obj.links : []).filter(o => sanitizeLink(o)).length
+  };
+}
+
+/* =====================================================================
+   5) التصنيف
+   ===================================================================== */
+let compiledDict = null;
+function compileDict() {
+  compiledDict = CATEGORIES.map(cat => ({
+    cat,
+    kws: (state.settings.dict[cat] || []).map(k => {
+      const n = normalizeForMatch(k);
+      return n ? { n, latin: /^[a-z0-9 ]+$/.test(n) } : null;
+    }).filter(Boolean)
+  }));
+}
+function classify(text) {
+  if (!compiledDict) compileDict();
+  const n = normalizeForMatch(text);
+  if (!n) return [NON_TECH];
+  const padded = ' ' + n + ' ';
+  const out = [];
+  for (const c of compiledDict) {
+    if (c.kws.some(k => (k.latin ? padded.includes(' ' + k.n + ' ') : n.includes(k.n)))) out.push(c.cat);
+  }
+  return out.length ? out : [NON_TECH];
+}
+function isNonTech(rec) {
+  return !rec.categories || !rec.categories.length || rec.categories[0] === NON_TECH;
+}
+function reclassifyAll() {
+  compileDict();
+  state.tenders = state.tenders.map(t => Object.assign({}, t, { categories: classify(t.title + ' ' + t.activity) }));
+  state.announcements = state.announcements.map(a => Object.assign({}, a, { categories: classify(a.title + ' ' + a.counterparty) }));
+  bump();
+}
+
+/* =====================================================================
+   6) محرك الربط
+   ===================================================================== */
+function isAwardedWithWinner(t) { return t.status === 'awarded' && !!t.winner; }
+function tenderMatchDate(t) { return t.awardDate || t.closeDate || t.pubDate || ''; }
+function prepTender(t) {
+  return { id: t.id, w: normalizeCompany(t.winner), ag: normalizeCompany(t.agency), v: t.awardValue, d: isoToMs(tenderMatchDate(t)) };
+}
+function prepAnnouncement(a) {
+  return { id: a.id, c: normalizeCompany(a.company), cp: normalizeCompany(a.counterparty), v: a.value, d: isoToMs(a.annDate) };
+}
+function scoreParts(tp, ap) {
+  const nameSim = nameSimilarityNorm(tp.w, ap.c);
+  const agencySim = tp.ag && ap.cp ? nameSimilarityNorm(tp.ag, ap.cp) : 0;
+  let valuePts = 0, valueDiff = null;
+  if (tp.v > 0 && ap.v > 0) {
+    valueDiff = Math.abs(tp.v - ap.v) / Math.max(tp.v, ap.v);
+    valuePts = valueDiff <= 0.10 + 1e-9 ? 15 : valueDiff <= 0.25 + 1e-9 ? 7 : 0;
+  }
+  let datePts = 0, days = null;
+  if (!isNaN(tp.d) && !isNaN(ap.d)) {
+    days = Math.abs(tp.d - ap.d) / 86400000;
+    if (days <= 60) datePts = 10 * (1 - days / 60);
+  }
+  const namePts = nameSim * 55, agencyPts = agencySim * 20;
+  const total = Math.max(0, Math.min(100, Math.round(namePts + agencyPts + valuePts + datePts)));
+  return { total, nameSim, agencySim, namePts, agencyPts, valuePts, valueDiff, datePts, days };
+}
+function tenderById(id) { return state.tenders.find(t => t.id === id) || null; }
+function announcementById(id) { return state.announcements.find(a => a.id === id) || null; }
+function scoreBreakdown(tenderId, announcementId) {
+  const t = tenderById(tenderId), a = announcementById(announcementId);
+  if (!t || !a) return null;
+  return scoreParts(prepTender(t), prepAnnouncement(a));
+}
+function tokenKey(tok) { return tok.length > 4 ? tok.slice(0, 4) : tok; }
+function buildAnnouncementIndex(preps) {
+  const df = new Map();
+  for (const p of preps) for (const tok of new Set(p.c.split(' '))) if (tok) df.set(tok, (df.get(tok) || 0) + 1);
+  const idx = new Map();
+  preps.forEach((p, i) => {
+    if (!p.c) return;
+    let best = '', bestCount = Infinity;
+    for (const tok of new Set(p.c.split(' '))) {
+      if (!tok) continue;
+      const c = df.get(tok);
+      if (c < bestCount || (c === bestCount && tok.length > best.length)) { bestCount = c; best = tok; }
+    }
+    if (!best) return;
+    const k = tokenKey(best);
+    if (!idx.has(k)) idx.set(k, []);
+    idx.get(k).push(i);
+  });
+  return idx;
+}
+function parseListed(text) {
+  const out = [];
+  for (const line of String(text || '').split('\n')) {
+    const l = line.trim();
+    if (!l) continue;
+    let symbol = '', names = l;
+    const bar = l.indexOf('|');
+    if (bar >= 0) { symbol = l.slice(0, bar).trim(); names = l.slice(bar + 1); }
+    const list = names.split('/').map(s => s.trim()).filter(Boolean);
+    if (list.length) out.push({ symbol, names: list, line: l });
+  }
+  return out;
+}
+function buildListedIndex() {
+  const names = new Set();
+  for (const e of parseListed(state.settings.listed)) for (const n of e.names) { const c = normalizeCompany(n); if (c) names.add(c); }
+  for (const a of state.announcements) { const c = normalizeCompany(a.company); if (c) names.add(c); }
+  const uniq = [...names];
+  const df = new Map();
+  const idx = new Map();
+  uniq.forEach((c, i) => {
+    for (const tok of new Set(c.split(' '))) {
+      df.set(tok, (df.get(tok) || 0) + 1);
+      const k = tokenKey(tok);
+      if (!idx.has(k)) idx.set(k, []);
+      idx.get(k).push(i);
+    }
+  });
+  return { uniq, idx, df, cache: new Map() };
+}
+function isListedNorm(w, L) {
+  if (!w) return false;
+  if (L.cache.has(w)) return L.cache.get(w);
+  const toks = [...new Set(w.split(' '))].filter(t => L.df.has(t)).sort((a, b) => L.df.get(a) - L.df.get(b)).slice(0, 2);
+  let ok = false;
+  const seen = new Set();
+  outer: for (const tok of toks) {
+    for (const i of L.idx.get(tokenKey(tok)) || []) {
+      if (seen.has(i)) continue;
+      seen.add(i);
+      if (nameSimilarityNorm(w, L.uniq[i]) >= 0.8) { ok = true; break outer; }
+    }
+  }
+  L.cache.set(w, ok);
+  return ok;
+}
+function isListedCompany(name) {
+  return isListedNorm(normalizeCompany(name), buildListedIndex());
+}
+
+let matchQueue = Promise.resolve();
+function runMatching() {
+  const p = matchQueue.then(() => doMatching());
+  matchQueue = p.catch(() => {});
+  return p;
+}
+async function doMatching() {
+  const tIds = new Set(state.tenders.map(t => t.id));
+  const aIds = new Set(state.announcements.map(a => a.id));
+  state.links = state.links.filter(l => l.linkStatus === 'rejected' || (tIds.has(l.tenderId) && aIds.has(l.announcementId)));
+  const awarded = state.tenders.filter(isAwardedWithWinner);
+  const aPrep = state.announcements.map(prepAnnouncement);
+  const aPrepById = new Map(aPrep.map(p => [p.id, p]));
+  const index = buildAnnouncementIndex(aPrep);
+  const listed = buildListedIndex();
+  const rejected = new Set(state.links.filter(l => l.linkStatus === 'rejected').map(l => l.tenderId + '|' + l.announcementId));
+  const confirmed = state.links.filter(l => l.linkStatus === 'confirmed');
+  const usedT = new Set(confirmed.map(l => l.tenderId));
+  const usedA = new Set(confirmed.map(l => l.announcementId));
+  const tPrepById = new Map();
+  const listedById = new Map();
+  const cands = [];
+  for (let i = 0; i < awarded.length; i += MATCH_BATCH) {
+    const end = Math.min(awarded.length, i + MATCH_BATCH);
+    for (let j = i; j < end; j++) {
+      const t = awarded[j];
+      const tp = prepTender(t);
+      tPrepById.set(t.id, tp);
+      listedById.set(t.id, isListedNorm(tp.w, listed));
+      if (usedT.has(t.id) || !tp.w) continue;
+      const seen = new Set();
+      for (const tok of new Set(tp.w.split(' '))) {
+        const list = index.get(tokenKey(tok));
+        if (!list) continue;
+        for (const ai of list) {
+          if (seen.has(ai)) continue;
+          seen.add(ai);
+          const ap = aPrep[ai];
+          if (usedA.has(ap.id) || rejected.has(t.id + '|' + ap.id)) continue;
+          if (nameSimilarityNorm(tp.w, ap.c) < 0.6) continue;
+          const sp = scoreParts(tp, ap);
+          if (sp.total >= 60) cands.push({ tenderId: t.id, announcementId: ap.id, score: sp.total });
+        }
+      }
+    }
+    emit('progress', { label: 'جارٍ ربط الترسيات بالإعلانات', done: end, total: awarded.length });
+    await yieldTick();
+  }
+  cands.sort((a, b) => b.score - a.score);
+  const suggested = [];
+  for (const c of cands) {
+    if (usedT.has(c.tenderId) || usedA.has(c.announcementId)) continue;
+    usedT.add(c.tenderId);
+    usedA.add(c.announcementId);
+    suggested.push({ tenderId: c.tenderId, announcementId: c.announcementId, score: c.score, linkStatus: 'suggested' });
+  }
+  for (const l of confirmed) {
+    const tp = tPrepById.get(l.tenderId), ap = aPrepById.get(l.announcementId);
+    if (tp && ap) l.score = scoreParts(tp, ap).total;
+  }
+  state.links = state.links.filter(l => l.linkStatus !== 'suggested').concat(suggested);
+  const byTender = new Map();
+  for (const l of state.links) {
+    if (l.linkStatus === 'rejected') continue;
+    const prev = byTender.get(l.tenderId);
+    if (!prev || (l.linkStatus === 'confirmed' && prev.linkStatus !== 'confirmed')) byTender.set(l.tenderId, l);
+  }
+  const rows = awarded.map(t => {
+    const l = byTender.get(t.id);
+    let awardStatus;
+    if (l && l.linkStatus === 'confirmed') awardStatus = 'announced_confirmed';
+    else if (l && l.linkStatus === 'suggested') awardStatus = 'announced_suggested';
+    else if (listedById.get(t.id)) awardStatus = 'not_announced';
+    else awardStatus = 'not_listed';
+    return { tenderId: t.id, announcementId: l ? l.announcementId : null, score: l ? l.score : 0, linkStatus: l ? l.linkStatus : null, awardStatus };
+  });
+  state.match = rows;
+  state.matchMap = new Map(rows.map(r => [r.tenderId, r]));
+  bump();
+  emit('progress', null);
+  emit('change');
+  scheduleSave();
+  return rows.map(r => Object.assign({}, r));
+}
+function removeLinksFor(tenderId, announcementId) {
+  state.links = state.links.filter(l => !(l.linkStatus !== 'rejected' && (l.tenderId === tenderId || l.announcementId === announcementId)));
+}
+function confirmLink(tenderId, announcementId) {
+  removeLinksFor(tenderId, announcementId);
+  state.links = state.links.filter(l => !(l.tenderId === tenderId && l.announcementId === announcementId));
+  const sp = scoreBreakdown(tenderId, announcementId);
+  state.links.push({ tenderId, announcementId, score: sp ? sp.total : 0, linkStatus: 'confirmed' });
+  bump();
+  scheduleSave();
+  return runMatching();
+}
+function unconfirmLink(tenderId, announcementId) {
+  state.links = state.links.filter(l => !(l.tenderId === tenderId && l.announcementId === announcementId && l.linkStatus === 'confirmed'));
+  bump();
+  scheduleSave();
+  return runMatching();
+}
+function rejectLink(tenderId, announcementId) {
+  state.links = state.links.filter(l => !(l.tenderId === tenderId && l.announcementId === announcementId));
+  const sp = scoreBreakdown(tenderId, announcementId);
+  state.links.push({ tenderId, announcementId, score: sp ? sp.total : 0, linkStatus: 'rejected' });
+  bump();
+  scheduleSave();
+  return runMatching();
+}
+function manualDate(v, label) {
+  const s = cleanStr(v, 40);
+  if (!s) return '';
+  const iso = parseDate(s);
+  if (!iso) throw new Error('تاريخ غير مقروء في حقل «' + label + '»: استخدم الصيغة YYYY-MM-DD أو DD/MM/YYYY.');
+  return iso;
+}
+function manualAmount(v, label) {
+  const s = cleanStr(v, 60);
+  if (!s) return null;
+  const n = parseAmount(s);
+  if (n == null) throw new Error('قيمة غير مقروءة في حقل «' + label + '»: اكتب رقمًا مثل 1500000 أو 12.5 مليون.');
+  return n;
+}
+function saveManualRecord(kind, id, fields) {
+  const now = new Date().toISOString();
+  if (kind === 'tenders') {
+    const base = id ? tenderById(id) : null;
+    if (id && !base) throw new Error('المنافسة لم تعد موجودة.');
+    const title = cleanStr(fields.title, 1000);
+    if (!title) throw new Error('اسم المنافسة مطلوب.');
+    const tenderNo = cleanStr(fields.tenderNo, 200), agency = cleanStr(fields.agency, 500), activity = cleanStr(fields.activity, 500);
+    const pubDate = manualDate(fields.pubDate, 'تاريخ النشر');
+    const rec = {
+      id: base ? base.id : makeTenderId(tenderNo, title, agency, pubDate), tenderNo, title, agency, activity, pubDate,
+      closeDate: manualDate(fields.closeDate, 'تاريخ الإغلاق'), awardDate: manualDate(fields.awardDate, 'تاريخ الترسية'),
+      status: ['open', 'awarded', 'cancelled'].includes(fields.status) ? fields.status : 'open',
+      winner: cleanStr(fields.winner, 500), awardValue: manualAmount(fields.awardValue, 'قيمة الترسية'),
+      categories: classify(title + ' ' + activity), importedAt: now, source: base ? base.source : 'manual', sample: false
+    };
+    if (!base && state.tenders.some(t => t.id === rec.id)) throw new Error('توجد منافسة بنفس الرقم أو البيانات: افتحها من الجدول وعدّلها بدل إضافة نسخة جديدة.');
+    if (base) state.tenders = state.tenders.map(t => (t.id === base.id ? rec : t));
+    else state.tenders.push(rec);
+    bump(); scheduleSave();
+    return runMatching().then(() => rec.id);
+  }
+  const base = id ? announcementById(id) : null;
+  if (id && !base) throw new Error('الإعلان لم يعد موجودًا.');
+  const company = cleanStr(fields.company, 500);
+  if (!company) throw new Error('اسم الشركة مطلوب.');
+  const rawUrl = cleanStr(fields.url, 2000);
+  const url = safeUrl(rawUrl);
+  if (rawUrl && !url) throw new Error('الرابط يجب أن يبدأ بـ https://');
+  const annDate = manualDate(fields.annDate, 'تاريخ الإعلان');
+  const title = cleanStr(fields.title, 2000), counterparty = cleanStr(fields.counterparty, 500);
+  const rec = {
+    id: base ? base.id : makeAnnouncementId(company, annDate, title), company, symbol: cleanStr(fields.symbol, 20), annDate, title, counterparty,
+    value: manualAmount(fields.value, 'القيمة'), duration: cleanStr(fields.duration, 100), impact: cleanStr(fields.impact, 1000), url,
+    categories: classify(title + ' ' + counterparty), importedAt: now, sample: false
+  };
+  if (!base && state.announcements.some(a => a.id === rec.id)) throw new Error('يوجد إعلان بنفس الشركة والتاريخ والعنوان: عدّله بدل إضافة نسخة جديدة.');
+  if (base) state.announcements = state.announcements.map(a => (a.id === base.id ? rec : a));
+  else state.announcements.push(rec);
+  bump(); scheduleSave();
+  return runMatching().then(() => rec.id);
+}
+function deleteRecord(kind, id) {
+  if (kind === 'tenders') {
+    state.tenders = state.tenders.filter(t => t.id !== id);
+    state.links = state.links.filter(l => l.tenderId !== id);
+  } else {
+    state.announcements = state.announcements.filter(a => a.id !== id);
+    state.links = state.links.filter(l => l.announcementId !== id);
+  }
+  bump(); scheduleSave();
+  return runMatching();
+}
+function manualCandidates(tenderId, limit) {
+  const t = tenderById(tenderId);
+  if (!t) return [];
+  const w = normalizeCompany(t.winner);
+  return state.announcements.map(a => ({ a, sim: nameSimilarityNorm(w, normalizeCompany(a.company)) }))
+    .sort((x, y) => y.sim - x.sim || String(y.a.annDate).localeCompare(String(x.a.annDate)))
+    .slice(0, limit || 50);
+}
+
+/* =====================================================================
+   7) الفلترة
+   ===================================================================== */
+const rowsCache = {};
+function isNewRecord(rec) {
+  return !!state.prevVisit && !!rec.importedAt && rec.importedAt > state.prevVisit;
+}
+function buildRows(tab) {
+  const annMap = new Map(state.announcements.map(a => [a.id, a]));
+  if (tab === 'tenders') {
+    return state.tenders.map(t => ({
+      id: t.id, kind: 'tender', tenderNo: t.tenderNo, title: t.title, agency: t.agency, activity: t.activity, categories: t.categories,
+      status: t.status, statusLabel: STATUS_LABELS[t.status] || '', pubDate: t.pubDate, closeDate: t.closeDate, awardDate: t.awardDate,
+      winner: t.winner, awardValue: t.awardValue, source: t.source, importedAt: t.importedAt, sample: t.sample,
+      _activity: t.activity, _cats: t.categories, _agency: t.agency, _date: t.pubDate, _value: t.awardValue, _nonTech: isNonTech(t), _isNew: isNewRecord(t),
+      _search: normalizeForMatch([t.tenderNo, t.title, t.agency, t.activity, t.winner, (t.categories || []).join(' ')].join(' '))
+    }));
+  }
+  if (tab === 'awards' || tab === 'links') {
+    return state.tenders.filter(isAwardedWithWinner).map(t => {
+      const m = state.matchMap.get(t.id) || null;
+      const a = m && m.announcementId ? annMap.get(m.announcementId) : null;
+      const row = {
+        id: t.id, kind: 'tender', tenderNo: t.tenderNo, title: t.title, agency: t.agency, categories: t.categories, winner: t.winner,
+        awardValue: t.awardValue, awardDate: t.awardDate, matchDate: tenderMatchDate(t),
+        awardStatus: m ? m.awardStatus : '', awardStatusLabel: m ? AWARD_STATUS_LABELS[m.awardStatus] : '',
+        linkStatus: m ? m.linkStatus : null, linkStatusLabel: m && m.linkStatus ? LINK_STATUS_LABELS[m.linkStatus] : 'بلا ربط',
+        score: m && m.announcementId ? m.score : null, announcementId: a ? a.id : null,
+        annCompany: a ? a.company : '', annTitle: a ? a.title : '', annValue: a ? a.value : null, annDate: a ? a.annDate : '',
+        _activity: t.activity, _cats: t.categories, _agency: t.agency, _date: tenderMatchDate(t), _value: t.awardValue, _nonTech: isNonTech(t), _isNew: isNewRecord(t)
+      };
+      row._search = normalizeForMatch([t.tenderNo, t.title, t.agency, t.winner, row.annCompany, row.annTitle, (t.categories || []).join(' ')].join(' '));
+      return row;
+    });
+  }
+  if (tab === 'announcements') {
+    const linkedT = new Map();
+    for (const r of state.match) if (r.announcementId && r.linkStatus) linkedT.set(r.announcementId, r.tenderId);
+    return state.announcements.map(a => {
+      const tid = linkedT.get(a.id) || null;
+      const t = tid ? state.tenders.find(x => x.id === tid) : null;
+      return {
+        id: a.id, kind: 'announcement', company: a.company, symbol: a.symbol, annDate: a.annDate, title: a.title, counterparty: a.counterparty,
+        value: a.value, duration: a.duration, impact: a.impact, url: a.url, categories: a.categories, importedAt: a.importedAt, sample: a.sample,
+        linkedTender: t ? t.title : '',
+        _cats: a.categories, _agency: a.counterparty, _date: a.annDate, _value: a.value, _nonTech: false, _isNew: isNewRecord(a),
+        _search: normalizeForMatch([a.company, a.symbol, a.title, a.counterparty, a.duration, (a.categories || []).join(' ')].join(' '))
+      };
+    });
+  }
+  return [];
+}
+function getRows(tab) {
+  const c = rowsCache[tab];
+  if (c && c.v === dataVersion) return c.rows;
+  const rows = buildRows(tab);
+  rowsCache[tab] = { v: dataVersion, rows };
+  return rows;
+}
+function compareValues(a, b) {
+  const ea = a == null || a === '', eb = b == null || b === '';
+  if (ea && eb) return 0;
+  if (ea) return 1;
+  if (eb) return -1;
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  return String(a).localeCompare(String(b), 'ar');
+}
+function filterRows(rows, filters) {
+  const f = Object.assign(defaultFilters(), filters || {});
+  const qTokens = normalizeForMatch(f.q).split(' ').filter(Boolean);
+  const vMin = f.valueMin === '' || f.valueMin == null ? null : parseAmount(f.valueMin);
+  const vMax = f.valueMax === '' || f.valueMax == null ? null : parseAmount(f.valueMax);
+  const out = rows.filter(r => {
+    if (!f.showNonTech && r._nonTech) return false;
+    if (qTokens.length && !qTokens.every(t => (r._search || '').includes(t))) return false;
+    if (f.category && !(r._cats || []).includes(f.category)) return false;
+    if (f.agency && r._agency !== f.agency) return false;
+    if (f.activity && r._activity !== f.activity) return false;
+    if (f.dateFrom && (!r._date || r._date < f.dateFrom)) return false;
+    if (f.dateTo && (!r._date || r._date > f.dateTo)) return false;
+    if (vMin != null && (r._value == null || r._value < vMin)) return false;
+    if (vMax != null && (r._value == null || r._value > vMax)) return false;
+    if (f.status && r.status !== f.status) return false;
+    if (f.awardStatus && r.awardStatus !== f.awardStatus) return false;
+    if (f.linkStatus) {
+      if (f.linkStatus === 'none' && r.linkStatus) return false;
+      if (f.linkStatus === 'matched' && !(r.linkStatus === 'confirmed' || r.linkStatus === 'suggested')) return false;
+      if ((f.linkStatus === 'confirmed' || f.linkStatus === 'suggested') && r.linkStatus !== f.linkStatus) return false;
+    }
+    return true;
+  });
+  const key = f.sortKey || '_date';
+  const dir = f.sortDir === 'asc' ? 1 : -1;
+  out.sort((a, b) => {
+    const ea = a[key] == null || a[key] === '', eb = b[key] == null || b[key] === '';
+    if (ea !== eb) return ea ? 1 : -1;
+    return dir * compareValues(a[key], b[key]);
+  });
+  return out;
+}
+function activityOptions(tab) {
+  const counts = new Map();
+  for (const r of getRows(tab)) if (r._activity) counts.set(r._activity, (counts.get(r._activity) || 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 300);
+}
+function agencyOptions(tab) {
+  const set = new Set();
+  for (const r of getRows(tab)) if (r._agency) set.add(r._agency);
+  return [...set].sort((a, b) => a.localeCompare(b, 'ar')).slice(0, 500);
+}
+function computeSummary() {
+  const today = todayRiyadh();
+  const all = state.tenders;
+  const newToday = all.filter(t => t.pubDate === today).length;
+  const openNow = all.filter(t => t.status === 'open' && (!t.closeDate || t.closeDate >= today)).length;
+  const awards = all.filter(isAwardedWithWinner);
+  const techAwards = awards.filter(t => !isNonTech(t)).length;
+  const valued = awards.filter(t => typeof t.awardValue === 'number' && t.awardValue > 0);
+  const total = valued.reduce((sum, t) => sum + t.awardValue, 0);
+  const missingValue = awards.length - valued.length;
+  const matches = awards.filter(t => {
+    const m = state.matchMap.get(t.id);
+    return m && (m.linkStatus === 'confirmed' || m.linkStatus === 'suggested');
+  }).length;
+  const notAnnounced = awards.filter(t => (state.matchMap.get(t.id) || {}).awardStatus === 'not_announced').length;
+  const groups = new Map();
+  for (const t of awards) {
+    const k = normalizeCompany(t.winner) || t.winner;
+    const e = groups.get(k) || { name: t.winner, value: 0, count: 0 };
+    e.value += typeof t.awardValue === 'number' ? t.awardValue : 0;
+    e.count++;
+    groups.set(k, e);
+  }
+  const top = [...groups.values()].sort((a, b) => b.value - a.value || b.count - a.count).slice(0, 10);
+  const cats = new Map(CATEGORIES.concat([NON_TECH]).map(c => [c, 0]));
+  for (const t of awards) for (const c of t.categories || []) if (cats.has(c)) cats.set(c, cats.get(c) + 1);
+  const sampleCount = all.filter(t => t.sample).length + state.announcements.filter(a => a.sample).length;
+  return {
+    today, newToday, openNow, totalTenders: all.length, awardsCount: awards.length, techAwards, total, missingValue, matches, notAnnounced, top,
+    announcements: state.announcements.length, sampleCount,
+    byCategory: [...cats].map(([cat, count]) => ({ cat, count })).filter(x => x.count > 0)
+  };
+}
+
+/* =====================================================================
+   8) التصدير
+   ===================================================================== */
+const EXPORT_COLUMNS = {
+  tenders: [
+    { label: 'رقم المنافسة', type: 's', w: 16, get: r => r.tenderNo },
+    { label: 'اسم المنافسة', type: 's', w: 48, get: r => r.title },
+    { label: 'الجهة', type: 's', w: 30, get: r => r.agency },
+    { label: 'النشاط', type: 's', w: 20, get: r => r.activity },
+    { label: 'الفئات', type: 's', w: 30, get: r => (r.categories || []).join('، ') },
+    { label: 'الحالة', type: 's', w: 10, get: r => r.statusLabel },
+    { label: 'تاريخ النشر', type: 'd', w: 13, get: r => r.pubDate },
+    { label: 'تاريخ الإغلاق', type: 'd', w: 13, get: r => r.closeDate },
+    { label: 'تاريخ الترسية', type: 'd', w: 13, get: r => r.awardDate },
+    { label: 'الشركة الفائزة', type: 's', w: 32, get: r => r.winner },
+    { label: 'قيمة الترسية', type: 'money', w: 18, get: r => r.awardValue },
+    { label: 'المصدر', type: 's', w: 10, get: r => r.source },
+    { label: 'تجريبي', type: 's', w: 8, get: r => (r.sample ? 'نعم' : 'لا') }
+  ],
+  awards: [
+    { label: 'رقم المنافسة', type: 's', w: 16, get: r => r.tenderNo },
+    { label: 'اسم المنافسة', type: 's', w: 48, get: r => r.title },
+    { label: 'الجهة', type: 's', w: 30, get: r => r.agency },
+    { label: 'الشركة الفائزة', type: 's', w: 32, get: r => r.winner },
+    { label: 'قيمة الترسية', type: 'money', w: 18, get: r => r.awardValue },
+    { label: 'تاريخ الترسية', type: 'd', w: 13, get: r => r.awardDate },
+    { label: 'الفئات', type: 's', w: 30, get: r => (r.categories || []).join('، ') },
+    { label: 'حالة الترسية في السوق', type: 's', w: 26, get: r => r.awardStatusLabel },
+    { label: 'الإعلان المرتبط', type: 's', w: 40, get: r => r.annTitle },
+    { label: 'الثقة', type: 'score', w: 8, get: r => r.score }
+  ],
+  announcements: [
+    { label: 'الشركة', type: 's', w: 32, get: r => r.company },
+    { label: 'الرمز', type: 's', w: 8, get: r => r.symbol },
+    { label: 'تاريخ الإعلان', type: 'd', w: 13, get: r => r.annDate },
+    { label: 'عنوان الإعلان', type: 's', w: 60, get: r => r.title },
+    { label: 'الطرف الآخر', type: 's', w: 30, get: r => r.counterparty },
+    { label: 'القيمة', type: 'money', w: 18, get: r => r.value },
+    { label: 'المدة', type: 's', w: 14, get: r => r.duration },
+    { label: 'الأثر المالي', type: 's', w: 30, get: r => r.impact },
+    { label: 'الرابط', type: 's', w: 30, get: r => r.url },
+    { label: 'الفئات', type: 's', w: 30, get: r => (r.categories || []).join('، ') },
+    { label: 'الترسية المرتبطة', type: 's', w: 40, get: r => r.linkedTender }
+  ],
+  links: [
+    { label: 'رقم المنافسة', type: 's', w: 16, get: r => r.tenderNo },
+    { label: 'اسم المنافسة', type: 's', w: 44, get: r => r.title },
+    { label: 'الشركة الفائزة', type: 's', w: 30, get: r => r.winner },
+    { label: 'قيمة الترسية', type: 'money', w: 18, get: r => r.awardValue },
+    { label: 'تاريخ الترسية', type: 'd', w: 13, get: r => r.matchDate },
+    { label: 'الشركة المعلنة', type: 's', w: 30, get: r => r.annCompany },
+    { label: 'عنوان الإعلان', type: 's', w: 50, get: r => r.annTitle },
+    { label: 'قيمة الإعلان', type: 'money', w: 18, get: r => r.annValue },
+    { label: 'تاريخ الإعلان', type: 'd', w: 13, get: r => r.annDate },
+    { label: 'الثقة', type: 'score', w: 8, get: r => r.score },
+    { label: 'حالة الربط', type: 's', w: 12, get: r => r.linkStatusLabel },
+    { label: 'حالة الترسية في السوق', type: 's', w: 26, get: r => r.awardStatusLabel }
+  ]
+};
+function exportTables(scope) {
+  const tables = [];
+  for (const tab of TABLE_TABS) {
+    const all = getRows(tab);
+    const rows = scope === 'view' ? filterRows(all, state.filters[tab]) : filterRows(all, Object.assign(defaultFilters(), { showNonTech: true }));
+    const cols = EXPORT_COLUMNS[tab];
+    tables.push({ name: SHEET_NAMES[tab], columns: cols, rows: rows.map(r => cols.map(c => c.get(r))) });
+  }
+  const s = computeSummary();
+  const sumRows = [
+    ['تاريخ التقرير (توقيت الرياض)', s.today, null, null],
+    ['إجمالي المنافسات', null, s.totalTenders, null],
+    ['منافسات منشورة اليوم', null, s.newToday, null],
+    ['منافسات مطروحة حاليًا', null, s.openNow, null],
+    ['عدد الترسيات (لها فائز)', null, s.awardsCount, null],
+    ['منها ترسيات تقنية', null, s.techAwards, null],
+    ['إجمالي قيم الترسيات المعروفة', null, null, s.total],
+    ['ترسيات بلا قيمة (غير محسوبة في الإجمالي)', null, s.missingValue, null],
+    ['ترسيات لشركات مدرجة لم تُعلن بعد', null, s.notAnnounced, null],
+    ['إعلانات تداول المسجلة', null, s.announcements, null],
+    ['عدد المطابقات (مؤكدة + مقترحة)', null, s.matches, null]
+  ];
+  for (const t of s.top) sumRows.push(['أكثر الشركات فوزًا: ' + t.name, null, t.count, t.value]);
+  for (const c of s.byCategory) sumRows.push(['عقود فئة: ' + c.cat, null, c.count, null]);
+  tables.push({
+    name: SHEET_NAMES.summary,
+    columns: [{ label: 'البند', type: 's', w: 46 }, { label: 'التاريخ', type: 'd', w: 13 }, { label: 'العدد', type: 'n', w: 10 }, { label: 'القيمة', type: 'money', w: 20 }],
+    rows: sumRows
+  });
+  return tables;
+}
+function makeCell(v, type) {
+  if (v == null || v === '') return null;
+  if (type === 'd') {
+    const p = String(v).split('-').map(Number);
+    if (p.length !== 3 || p.some(isNaN)) return null;
+    return { t: 'd', v: new Date(p[0], p[1] - 1, p[2]), z: 'yyyy-mm-dd' };
+  }
+  if (type === 'money') return typeof v === 'number' ? { t: 'n', v, z: '#,##0 "ر.س"' } : null;
+  if (type === 'n') return typeof v === 'number' ? { t: 'n', v } : null;
+  if (type === 'score') return typeof v === 'number' ? { t: 'n', v: Math.max(0, Math.min(100, v)), z: '0' } : null;
+  return { t: 's', v: escapeFormula(String(v)) };
+}
+function buildWorkbook(scope) {
+  const X = window.XLSX;
+  if (!X || !X.utils) return null;
+  const wb = X.utils.book_new();
+  for (const table of exportTables(scope || 'all')) {
+    const ws = {};
+    const C = table.columns.length, R = table.rows.length;
+    table.columns.forEach((col, c) => { ws[X.utils.encode_cell({ r: 0, c })] = { t: 's', v: col.label }; });
+    table.rows.forEach((row, r) => {
+      table.columns.forEach((col, c) => {
+        const cell = makeCell(row[c], col.type);
+        if (cell) ws[X.utils.encode_cell({ r: r + 1, c })] = cell;
+      });
+    });
+    const ref = X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: R, c: C - 1 } });
+    ws['!ref'] = ref;
+    ws['!autofilter'] = { ref };
+    ws['!cols'] = table.columns.map(col => ({ wch: col.w || 16 }));
+    ws['!views'] = [{ RTL: true }];
+    X.utils.book_append_sheet(wb, ws, table.name);
+  }
+  wb.Workbook = wb.Workbook || {};
+  wb.Workbook.Views = [{ RTL: true }];
+  return wb;
+}
+function csvField(v, type) {
+  if (v == null) return '';
+  let s;
+  if (type === 'money' || type === 'n' || type === 'score') s = typeof v === 'number' ? String(v) : '';
+  else s = escapeFormula(String(v));
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function buildCsv(scope) {
+  const lines = [];
+  for (const table of exportTables(scope || 'all')) {
+    lines.push(csvField('[' + table.name + ']', 's'));
+    lines.push(table.columns.map(c => csvField(c.label, 's')).join(','));
+    for (const row of table.rows) lines.push(table.columns.map((c, i) => csvField(row[i], c.type)).join(','));
+    lines.push('');
+  }
+  return '\uFEFF' + lines.join('\r\n');
+}
+function exportFileName(ext) { return 'radar-awards-' + todayRiyadh() + '.' + ext; }
+
+/* =====================================================================
+   9) الواجهة
+   ===================================================================== */
+const $ = (sel, root) => (root || document).querySelector(sel);
+const ui = { tab: 'summary', pages: { tenders: 1, awards: 1, announcements: 1, links: 1 }, controls: {}, stale: new Set(), charts: {}, built: new Set() };
+const numFmt = new Intl.NumberFormat('ar-SA-u-nu-latn', { maximumFractionDigits: 0 });
+const numFmt1 = new Intl.NumberFormat('ar-SA-u-nu-latn', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+function el(tag, attrs) {
+  const e = document.createElement(tag);
+  if (attrs) {
+    for (const k of Object.keys(attrs)) {
+      const v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') e.className = v;
+      else if (k === 'text') e.textContent = v;
+      else if (k.startsWith('on') && typeof v === 'function') e.addEventListener(k.slice(2), v);
+      else if (v === true) e.setAttribute(k, '');
+      else e.setAttribute(k, String(v));
+    }
+  }
+  for (let i = 2; i < arguments.length; i++) appendChild(e, arguments[i]);
+  return e;
+}
+function appendChild(e, c) {
+  if (c == null || c === false) return;
+  if (Array.isArray(c)) { for (const x of c) appendChild(e, x); return; }
+  e.append(c instanceof Node ? c : document.createTextNode(String(c)));
+}
+function debounce(fn, ms) {
+  let t = null;
+  return function () { const args = arguments; clearTimeout(t); t = setTimeout(() => fn.apply(null, args), ms); };
+}
+function fmtMoney(v) { return v == null ? '—' : numFmt.format(v) + ' ر.س'; }
+function fmtDate(iso) { return iso || '—'; }
+function fmtMillion(v) { return numFmt1.format((v || 0) / 1e6); }
+
+function toast(text, type) {
+  const area = $('#toasts');
+  const t = el('div', { class: 'toast' + (type ? ' ' + type : '') }, text);
+  area.append(t);
+  while (area.children.length > 4) area.firstChild.remove();
+  setTimeout(() => t.remove(), type === 'error' ? 10000 : 6000);
+}
+function setProgress(p) {
+  const box = $('#progress');
+  if (!p) { box.hidden = true; return; }
+  const pct = p.total ? Math.round((p.done / p.total) * 100) : 0;
+  box.hidden = false;
+  $('#progress-label').textContent = p.label + ': ' + numFmt.format(p.done) + ' من ' + numFmt.format(p.total);
+  const bar = $('#progress-bar');
+  bar.setAttribute('aria-valuenow', String(pct));
+  bar.firstElementChild.style.width = pct + '%';
+}
+function downloadBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = el('a', { href: url, download: name });
+  a.style.display = 'none';
+  document.body.append(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+}
+function badge(text, cls) { return el('span', { class: 'badge ' + cls }, text); }
+function awardBadge(st) { return st ? badge(AWARD_STATUS_LABELS[st], AWARD_STATUS_CLASS[st]) : el('span', { class: 'muted' }, '—'); }
+function linkBadge(st) { return st ? badge(LINK_STATUS_LABELS[st], LINK_STATUS_CLASS[st]) : el('span', { class: 'muted' }, 'بلا ربط'); }
+function statusBadge(st) { return badge(STATUS_LABELS[st] || st, st === 'awarded' ? 'ok' : st === 'cancelled' ? 'gray' : 'info'); }
+function catChips(cats) {
+  return el('span', { class: 'chips', style: 'margin:0' }, (cats || []).map(c => el('span', { class: 'chip' }, c)));
+}
+
+/* --- الوضع الليلي --- */
+function effectiveDark() {
+  const a = document.documentElement.getAttribute('data-theme');
+  if (a === 'dark') return true;
+  if (a === 'light') return false;
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+function applyTheme(mode) {
+  const root = document.documentElement;
+  if (mode === 'dark' || mode === 'light') {
+    root.setAttribute('data-theme', mode);
+    try { localStorage.setItem(THEME_KEY, mode); } catch (e) { /* تجاهل */ }
+  } else {
+    root.removeAttribute('data-theme');
+    try { localStorage.removeItem(THEME_KEY); } catch (e) { /* تجاهل */ }
+  }
+  state.settings.theme = mode === 'dark' || mode === 'light' ? mode : 'system';
+  const sel = $('#set-theme');
+  if (sel) sel.value = state.settings.theme;
+  if (ui.tab === 'summary') renderSummary();
+  else ui.stale.add('summary');
+}
+
+/* --- التبويبات --- */
+const TAB_IDS = ['summary', 'tenders', 'awards', 'announcements', 'links', 'settings'];
+function activateTab(id, focus) {
+  ui.tab = id;
+  for (const t of TAB_IDS) {
+    const btn = $('#tab-' + t), panel = $('#panel-' + t);
+    const on = t === id;
+    btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    btn.tabIndex = on ? 0 : -1;
+    panel.hidden = !on;
+  }
+  if (focus) $('#tab-' + id).focus();
+  renderTab(id);
+}
+function renderTab(id) {
+  ui.stale.delete(id);
+  if (id === 'summary') renderSummary();
+  else if (id === 'settings') renderSettings();
+  else renderTablePanel(id);
+}
+function renderAll() {
+  for (const t of TAB_IDS) ui.stale.add(t);
+  renderTab(ui.tab);
+}
+
+/* --- لوحة الملخص --- */
+function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function destroyCharts() {
+  for (const k of Object.keys(ui.charts)) { try { ui.charts[k].destroy(); } catch (e) { /* تجاهل */ } delete ui.charts[k]; }
+}
+function goFiltered(tab, patch) {
+  state.filters[tab] = Object.assign(defaultFilters(), patch || {});
+  ui.pages[tab] = 1;
+  scheduleSave();
+  activateTab(tab, true);
+}
+function renderSummary() {
+  const panel = $('#panel-summary');
+  destroyCharts();
+  panel.replaceChildren();
+  const s = computeSummary();
+  const card = (k, v, u, onClick) => el('button', { type: 'button', class: 'card', onclick: onClick },
+    el('span', { class: 'k' }, k), el('span', { class: 'v' }, v), el('span', { class: 'u' }, u));
+  if (s.sampleCount) {
+    panel.append(el('div', { class: 'banner', role: 'note', style: 'margin:0 0 12px' }, 'تنبيه: يوجد ' + numFmt.format(s.sampleCount) + ' سجل تجريبي ضمن الأرقام. احذفها من الإعدادات للحصول على قراءات حقيقية فقط. ',
+      el('button', { type: 'button', class: 'btn small', onclick: deleteSampleData }, 'حذف البيانات التجريبية الآن')));
+  }
+  panel.append(el('p', { class: 'muted', style: 'margin:0 0 10px' },
+    'آخر تحديث من المصدر: ' + (state.lastRefresh ? new Date(state.lastRefresh).toLocaleString('ar-SA-u-nu-latn', { timeZone: 'Asia/Riyadh', dateStyle: 'medium', timeStyle: 'short' }) : 'لم يتم بعد') +
+    (state.settings.apiUrl ? (state.settings.autoRefresh ? ' — التحديث التلقائي اليومي مفعّل' : ' — التحديث التلقائي متوقف') : ' — لم يُحدد رابط مصدر البيانات (الإعدادات)')));
+  panel.append(el('div', { class: 'cards' },
+    card('إجمالي المنافسات', numFmt.format(s.totalTenders), 'كل المشاريع المسجلة (تقنية وغير تقنية)', () => goFiltered('tenders', {})),
+    card('منشورة اليوم', numFmt.format(s.newToday), 'بتاريخ ' + s.today + ' (توقيت الرياض)', () => goFiltered('tenders', { dateFrom: s.today, dateTo: s.today })),
+    card('مطروحة حاليًا', numFmt.format(s.openNow), 'حالتها مطروحة ولم يمض موعد إغلاقها', () => goFiltered('tenders', { status: 'open', dateFrom: '' })),
+    card('الترسيات', numFmt.format(s.awardsCount), 'منها تقنية: ' + numFmt.format(s.techAwards), () => goFiltered('awards', {})),
+    card('إجمالي قيم الترسيات', fmtMillion(s.total), 'مليون ريال' + (s.missingValue ? ' — ' + numFmt.format(s.missingValue) + ' ترسية بلا قيمة غير محسوبة' : ''), () => goFiltered('awards', { sortKey: 'awardValue', sortDir: 'desc' })),
+    card('معلنة في تداول', numFmt.format(s.matches), 'مؤكدة + مقترحة — لم تُعلن بعد: ' + numFmt.format(s.notAnnounced), () => goFiltered('links', { linkStatus: 'matched' }))
+  ));
+  const topBox = el('div', { class: 'box' }, el('h2', null, 'أكثر 10 شركات فوزًا بالقيمة (مليون ريال)'));
+  const catBox = el('div', { class: 'box' }, el('h2', null, 'عدد الترسيات في كل فئة'), el('p', { class: 'muted', style: 'margin:-6px 0 8px;font-size:.85rem' }, 'قد تتبع الترسية أكثر من فئة، لذلك قد يزيد المجموع عن عدد الترسيات.'));
+  panel.append(el('div', { class: 'charts' }, topBox, catBox));
+  const actCounts = new Map();
+  for (const t of state.tenders) { const a = t.activity || 'غير محدد'; actCounts.set(a, (actCounts.get(a) || 0) + 1); }
+  const acts = [...actCounts].sort((a, b) => b[1] - a[1]);
+  const actBox = el('div', { class: 'box', style: 'margin-top:12px' }, el('h2', null, 'جميع المنافسات حسب النشاط (' + numFmt.format(state.tenders.length) + ' منافسة، ' + numFmt.format(acts.length) + ' نشاط)'));
+  if (!acts.length) actBox.append(el('p', { class: 'empty' }, 'لا توجد منافسات بعد.'));
+  else {
+    const maxA = acts[0][1];
+    actBox.append(el('div', { class: 'hbars' }, acts.slice(0, 25).map(([a, n]) => el('button', { type: 'button', class: 'hbar', 'aria-label': a + ': ' + n + ' منافسة',
+      onclick: () => goFiltered('tenders', a === 'غير محدد' ? {} : { activity: a }) },
+      el('span', { class: 'nm' }, a), el('span', { class: 'bar', style: 'width:' + Math.max(2, (n / maxA) * 100) + '%' }), el('span', { class: 'val' }, numFmt.format(n) + ' (' + Math.round((n / state.tenders.length) * 100) + '%)')))));
+    if (acts.length > 25) actBox.append(el('p', { class: 'muted' }, 'تُعرض أكثر 25 نشاطًا؛ اختر أي نشاط آخر من فلتر «النشاط» في تبويب جميع المنافسات.'));
+  }
+  panel.append(actBox);
+  const palette = ['--c1', '--c2', '--c3', '--c4', '--c5', '--c6', '--c7'].map(cssVar);
+  const catColor = cat => (cat === NON_TECH ? cssVar('--gray-fg') : palette[CATEGORIES.indexOf(cat) % palette.length]);
+  const openWinner = name => goFiltered('awards', { q: name });
+  const openCat = cat => goFiltered('awards', { category: cat });
+  if (!s.top.length) topBox.append(el('p', { class: 'empty' }, 'لا توجد ترسيات تقنية بعد.'));
+  if (!s.byCategory.length) catBox.append(el('p', { class: 'empty' }, 'لا توجد عقود مصنفة بعد.'));
+  if (window.Chart && state.libs.chart) {
+    try {
+      const C = window.Chart;
+      const textColor = cssVar('--text'), gridColor = cssVar('--border'), font = { family: getComputedStyle(document.body).fontFamily };
+      if (s.top.length) {
+        const area = el('div', { class: 'chart-area' });
+        const cv = el('canvas', { role: 'img', 'aria-label': 'رسم أعمدة أفقية لأكثر الشركات فوزًا بالقيمة' });
+        area.append(cv);
+        topBox.append(area);
+        ui.charts.top = new C(cv, {
+          type: 'bar',
+          data: { labels: s.top.map(t => t.name.length > 34 ? t.name.slice(0, 33) + '…' : t.name), datasets: [{ label: 'مليون ريال', data: s.top.map(t => Math.round(t.value / 1e4) / 100), backgroundColor: cssVar('--primary'), borderRadius: 4 }] },
+          options: {
+            indexAxis: 'y', responsive: true, maintainAspectRatio: false, locale: 'ar-SA-u-nu-latn',
+            plugins: { legend: { display: false }, tooltip: { rtl: true, textDirection: 'rtl' } },
+            scales: { x: { ticks: { color: textColor, font }, grid: { color: gridColor } }, y: { position: 'right', ticks: { color: textColor, font }, grid: { display: false } } },
+            onClick: (evt, els) => { if (els && els.length) openWinner(s.top[els[0].index].name); },
+            onHover: (evt, els) => { if (evt.native && evt.native.target) evt.native.target.style.cursor = els.length ? 'pointer' : 'default'; }
+          }
+        });
+      }
+    } catch (e) {
+      destroyCharts();
+    }
+  }
+  if (!ui.charts.top && s.top.length) {
+    const max = Math.max(...s.top.map(t => t.value), 1);
+    topBox.append(el('div', { class: 'hbars' }, s.top.map(t => el('button', { type: 'button', class: 'hbar', 'aria-label': t.name + ': ' + fmtMillion(t.value) + ' مليون ريال', onclick: () => openWinner(t.name) },
+      el('span', { class: 'nm' }, t.name), el('span', { class: 'bar', style: 'width:' + Math.max(2, (t.value / max) * 100) + '%' }), el('span', { class: 'val' }, fmtMillion(t.value))))));
+  }
+  if (!ui.charts.cat && s.byCategory.length) {
+    const max = Math.max(...s.byCategory.map(c => c.count), 1);
+    catBox.append(el('div', { class: 'hbars' }, s.byCategory.map(c => el('button', { type: 'button', class: 'hbar', 'aria-label': c.cat + ': ' + c.count + ' عقد', onclick: () => openCat(c.cat) },
+      el('span', { class: 'nm' }, c.cat), el('span', { class: 'bar', style: 'width:' + Math.max(2, (c.count / max) * 100) + '%;background:' + catColor(c.cat) }), el('span', { class: 'val' }, numFmt.format(c.count))))));
+  }
+  if (ui.charts.top) {
+    topBox.append(el('div', { class: 'chips', 'aria-label': 'فتح ترسيات شركة' }, s.top.map(t => el('button', { type: 'button', class: 'chip', onclick: () => openWinner(t.name) }, t.name))));
+  }
+  if (state.storageMode === 'memory') panel.append(el('p', { class: 'note' }, 'التخزين غير متاح في هذا المتصفح: البيانات لن تبقى بعد إغلاق الصفحة. استخدم النسخ الاحتياطي.'));
+}
+
+/* --- الجداول --- */
+const TABLE_COLUMNS = {
+  tenders: [
+    { key: 'tenderNo', label: 'رقم المنافسة', type: 'text' },
+    { key: 'title', label: 'اسم المنافسة', type: 'title' },
+    { key: 'agency', label: 'الجهة', type: 'text' },
+    { key: 'categories', label: 'الفئات', type: 'cats', sortable: false },
+    { key: 'status', label: 'الحالة', type: 'status' },
+    { key: 'pubDate', label: 'تاريخ النشر', type: 'date' },
+    { key: 'closeDate', label: 'تاريخ الإغلاق', type: 'date' },
+    { key: 'winner', label: 'الفائز', type: 'text' },
+    { key: 'awardValue', label: 'قيمة الترسية', type: 'money' }
+  ],
+  awards: [
+    { key: 'title', label: 'اسم المنافسة', type: 'title' },
+    { key: 'agency', label: 'الجهة', type: 'text' },
+    { key: 'winner', label: 'الشركة الفائزة', type: 'text' },
+    { key: 'awardValue', label: 'قيمة الترسية', type: 'money' },
+    { key: 'awardDate', label: 'تاريخ الترسية', type: 'date' },
+    { key: 'categories', label: 'الفئات', type: 'cats', sortable: false },
+    { key: 'awardStatus', label: 'حالة الإعلان في السوق', type: 'award' },
+    { key: 'score', label: 'الثقة', type: 'score' }
+  ],
+  announcements: [
+    { key: 'company', label: 'الشركة', type: 'title' },
+    { key: 'symbol', label: 'الرمز', type: 'text' },
+    { key: 'annDate', label: 'تاريخ الإعلان', type: 'date' },
+    { key: 'title', label: 'عنوان الإعلان', type: 'text' },
+    { key: 'counterparty', label: 'الطرف الآخر', type: 'text' },
+    { key: 'value', label: 'القيمة', type: 'money' },
+    { key: 'duration', label: 'المدة', type: 'text' },
+    { key: 'categories', label: 'الفئات', type: 'cats', sortable: false }
+  ],
+  links: [
+    { key: 'winner', label: 'الشركة الفائزة', type: 'title' },
+    { key: 'title', label: 'الترسية', type: 'text' },
+    { key: 'awardValue', label: 'قيمة الترسية', type: 'money' },
+    { key: 'annCompany', label: 'الشركة المعلنة', type: 'text' },
+    { key: 'annTitle', label: 'الإعلان', type: 'text' },
+    { key: 'annValue', label: 'قيمة الإعلان', type: 'money' },
+    { key: 'score', label: 'الثقة', type: 'score' },
+    { key: 'linkStatus', label: 'حالة الربط', type: 'link' },
+    { key: 'awardStatus', label: 'حالة الترسية في السوق', type: 'award' },
+    { key: 'actions', label: 'إجراءات', type: 'actions', sortable: false }
+  ]
+};
+const SORT_KEY_ALIASES = { _date: { tenders: 'pubDate', awards: 'awardDate', announcements: 'annDate', links: 'awardDate' } };
+
+function setFilter(tab, patch) {
+  Object.assign(state.filters[tab], patch);
+  ui.pages[tab] = 1;
+  renderTableBody(tab);
+  scheduleSave();
+}
+function buildToolbar(tab) {
+  const f = state.filters[tab];
+  const c = ui.controls[tab] = {};
+  const id = k => 'f-' + tab + '-' + k;
+  const field = (label, control, cls) => el('label', { class: 'field' + (cls ? ' ' + cls : ''), for: control.id }, label, control);
+  c.q = el('input', { type: 'search', class: 'inp', id: id('q'), placeholder: 'ابحث بالاسم أو الجهة أو الشركة…', autocomplete: 'off' });
+  c.q.addEventListener('input', debounce(() => setFilter(tab, { q: c.q.value }), 200));
+  c.category = el('select', { class: 'inp', id: id('cat') }, el('option', { value: '' }, 'كل الفئات'), CATEGORIES.map(x => el('option', { value: x }, x)), tab === 'announcements' ? null : el('option', { value: NON_TECH }, NON_TECH));
+  c.category.addEventListener('change', () => {
+    const patch = { category: c.category.value };
+    if (c.category.value === NON_TECH) { patch.showNonTech = true; if (c.nonTech) c.nonTech.checked = true; }
+    setFilter(tab, patch);
+  });
+  if (tab !== 'announcements') {
+    c.activity = el('select', { class: 'inp', id: id('activity') });
+    c.activity.addEventListener('change', () => setFilter(tab, { activity: c.activity.value }));
+  }
+  c.agency = el('select', { class: 'inp', id: id('agency') });
+  c.agency.addEventListener('change', () => setFilter(tab, { agency: c.agency.value }));
+  c.dateFrom = el('input', { type: 'date', class: 'inp', id: id('from') });
+  c.dateFrom.addEventListener('change', () => setFilter(tab, { dateFrom: c.dateFrom.value }));
+  c.dateTo = el('input', { type: 'date', class: 'inp', id: id('to') });
+  c.dateTo.addEventListener('change', () => setFilter(tab, { dateTo: c.dateTo.value }));
+  c.valueMin = el('input', { type: 'text', inputmode: 'decimal', class: 'inp', id: id('vmin'), placeholder: 'مثال: 1 مليون' });
+  c.valueMin.addEventListener('input', debounce(() => setFilter(tab, { valueMin: c.valueMin.value }), 300));
+  c.valueMax = el('input', { type: 'text', inputmode: 'decimal', class: 'inp', id: id('vmax'), placeholder: 'مثال: 50 مليون' });
+  c.valueMax.addEventListener('input', debounce(() => setFilter(tab, { valueMax: c.valueMax.value }), 300));
+  const tb = el('div', { class: 'toolbar', role: 'search', 'aria-label': 'فلاتر الجدول' },
+    field('بحث', c.q, 'wide'), field('الفئة', c.category), field(tab === 'announcements' ? 'الطرف الآخر' : 'الجهة', c.agency),
+    c.activity ? field('النشاط (حسب اعتماد)', c.activity) : null,
+    field('من تاريخ', c.dateFrom), field('إلى تاريخ', c.dateTo), field('أقل قيمة', c.valueMin), field('أعلى قيمة', c.valueMax));
+  if (tab === 'tenders') {
+    c.status = el('select', { class: 'inp', id: id('status') }, el('option', { value: '' }, 'كل الحالات'), Object.keys(STATUS_LABELS).map(k => el('option', { value: k }, STATUS_LABELS[k])));
+    c.status.addEventListener('change', () => setFilter(tab, { status: c.status.value }));
+    tb.append(field('الحالة', c.status));
+  }
+  if (tab === 'links') {
+    c.linkStatus = el('select', { class: 'inp', id: id('lstatus') }, el('option', { value: '' }, 'الكل'), el('option', { value: 'matched' }, 'مطابقة (مؤكد + مقترح)'),
+      el('option', { value: 'confirmed' }, 'مؤكد'), el('option', { value: 'suggested' }, 'مقترح'), el('option', { value: 'none' }, 'بلا ربط'));
+    c.linkStatus.addEventListener('change', () => setFilter(tab, { linkStatus: c.linkStatus.value }));
+    tb.append(field('حالة الربط', c.linkStatus));
+  }
+  if (tab === 'awards' || tab === 'links') {
+    c.awardStatus = el('select', { class: 'inp', id: id('astatus') }, el('option', { value: '' }, 'كل الحالات'), Object.keys(AWARD_STATUS_LABELS).map(k => el('option', { value: k }, AWARD_STATUS_LABELS[k])));
+    c.awardStatus.addEventListener('change', () => setFilter(tab, { awardStatus: c.awardStatus.value }));
+    tb.append(field('حالة الترسية في السوق', c.awardStatus));
+  }
+  c.sort = el('select', { class: 'inp', id: id('sort') });
+  for (const col of TABLE_COLUMNS[tab]) {
+    if (col.sortable === false) continue;
+    c.sort.append(el('option', { value: col.key + '|asc' }, col.label + ' ↑'), el('option', { value: col.key + '|desc' }, col.label + ' ↓'));
+  }
+  c.sort.addEventListener('change', () => { const [k, d] = c.sort.value.split('|'); setFilter(tab, { sortKey: k, sortDir: d }); });
+  tb.append(field('الترتيب', c.sort));
+  if (tab !== 'announcements') {
+    c.nonTech = el('input', { type: 'checkbox', id: id('nontech') });
+    c.nonTech.addEventListener('change', () => setFilter(tab, { showNonTech: c.nonTech.checked }));
+    tb.append(el('label', { class: 'check', for: c.nonTech.id }, c.nonTech, 'تضمين المشاريع غير التقنية'));
+  }
+  const reset = el('button', { type: 'button', class: 'btn', onclick: () => { state.filters[tab] = defaultFilters(); ui.pages[tab] = 1; syncToolbar(tab); renderTableBody(tab); scheduleSave(); } }, 'مسح الفلاتر');
+  tb.append(el('div', { class: 'field', style: 'justify-content:flex-end' }, reset));
+  return tb;
+}
+function syncToolbar(tab) {
+  const c = ui.controls[tab], f = state.filters[tab];
+  if (!c) return;
+  if (document.activeElement !== c.q) c.q.value = f.q || '';
+  c.category.value = f.category || '';
+  const opts = agencyOptions(tab);
+  const keep = f.agency || '';
+  c.agency.replaceChildren(el('option', { value: '' }, 'الكل'), ...opts.map(a => el('option', { value: a }, a)));
+  if (keep && !opts.includes(keep)) c.agency.append(el('option', { value: keep }, keep));
+  c.agency.value = keep;
+  if (c.activity) {
+    const acts = activityOptions(tab);
+    const keepAct = f.activity || '';
+    c.activity.replaceChildren(el('option', { value: '' }, 'كل الأنشطة'), ...acts.map(([a, n]) => el('option', { value: a }, a + ' (' + n + ')')));
+    if (keepAct && !acts.some(([a]) => a === keepAct)) c.activity.append(el('option', { value: keepAct }, keepAct));
+    c.activity.value = keepAct;
+  }
+  c.dateFrom.value = f.dateFrom || '';
+  c.dateTo.value = f.dateTo || '';
+  if (document.activeElement !== c.valueMin) c.valueMin.value = f.valueMin || '';
+  if (document.activeElement !== c.valueMax) c.valueMax.value = f.valueMax || '';
+  if (c.status) c.status.value = f.status || '';
+  if (c.linkStatus) c.linkStatus.value = f.linkStatus || '';
+  if (c.awardStatus) c.awardStatus.value = f.awardStatus || '';
+  if (c.nonTech) c.nonTech.checked = !!f.showNonTech;
+  const sk = resolvedSortKey(tab);
+  const sv = sk + '|' + (f.sortDir === 'asc' ? 'asc' : 'desc');
+  c.sort.value = [...c.sort.options].some(o => o.value === sv) ? sv : '';
+}
+function resolvedSortKey(tab) {
+  const k = state.filters[tab].sortKey || '_date';
+  return SORT_KEY_ALIASES[k] ? SORT_KEY_ALIASES[k][tab] : k;
+}
+function renderTablePanel(tab) {
+  const panel = $('#panel-' + tab);
+  if (!ui.built.has(tab)) {
+    const addKind = tab === 'announcements' ? 'announcements' : 'tenders';
+    const addBtn = el('button', { type: 'button', class: 'btn primary small', onclick: () => openEditDialog(addKind, null) }, addKind === 'tenders' ? '+ إضافة منافسة' : '+ إضافة إعلان');
+    panel.replaceChildren(buildToolbar(tab), el('div', { class: 'table-meta' }, el('div', { id: 'count-' + tab, 'aria-live': 'polite' }), el('div', { class: 'row-actions', style: 'align-items:center' }, el('span', { class: 'muted', id: 'hint-' + tab }), addBtn)), el('div', { id: 'body-' + tab }));
+    ui.built.add(tab);
+  }
+  syncToolbar(tab);
+  renderTableBody(tab);
+}
+function cellContent(col, r, tab) {
+  const v = r[col.key];
+  switch (col.type) {
+    case 'title': return [String(v || '—'), r._isNew ? el('span', { class: 'badge new' }, 'جديد') : null];
+    case 'date': return fmtDate(v);
+    case 'money': return fmtMoney(v);
+    case 'cats': return catChips(v);
+    case 'status': return statusBadge(v);
+    case 'award': return awardBadge(v);
+    case 'link': return linkBadge(v);
+    case 'score': return v == null ? '—' : String(v);
+    case 'actions': return linkActions(r, tab);
+    default: return v == null || v === '' ? '—' : String(v);
+  }
+}
+function linkActions(r) {
+  const box = el('div', { class: 'row-actions' });
+  const stop = fn => e => { e.stopPropagation(); fn(); };
+  if (r.linkStatus === 'suggested' && r.announcementId) {
+    box.append(el('button', { type: 'button', class: 'btn small primary', 'aria-label': 'تأكيد ربط ' + r.title, onclick: stop(() => doLinkAction('confirm', r.id, r.announcementId)) }, 'تأكيد'));
+    box.append(el('button', { type: 'button', class: 'btn small danger', 'aria-label': 'رفض ربط ' + r.title, onclick: stop(() => doLinkAction('reject', r.id, r.announcementId)) }, 'رفض'));
+  } else if (r.linkStatus === 'confirmed' && r.announcementId) {
+    box.append(el('button', { type: 'button', class: 'btn small', 'aria-label': 'إلغاء تأكيد ربط ' + r.title, onclick: stop(() => doLinkAction('unconfirm', r.id, r.announcementId)) }, 'إلغاء التأكيد'));
+  } else {
+    box.append(el('button', { type: 'button', class: 'btn small', 'aria-label': 'ربط يدوي لـ ' + r.title, onclick: stop(() => openDetails('tender', r.id)) }, 'ربط يدوي'));
+  }
+  return box;
+}
+function renderTableBody(tab) {
+  const body = $('#body-' + tab);
+  if (!body) return;
+  const f = state.filters[tab];
+  const sortKey = resolvedSortKey(tab);
+  const rows = filterRows(getRows(tab), Object.assign({}, f, { sortKey }));
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  ui.pages[tab] = Math.min(Math.max(1, ui.pages[tab] || 1), pages);
+  const page = ui.pages[tab];
+  const slice = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  $('#count-' + tab).textContent = 'عدد النتائج: ' + numFmt.format(rows.length);
+  const hidden = tab !== 'announcements' && !f.showNonTech ? getRows(tab).filter(r => r._nonTech).length : 0;
+  $('#hint-' + tab).textContent = hidden ? 'مخفي ' + numFmt.format(hidden) + ' سجل غير تقني' : '';
+  const cols = TABLE_COLUMNS[tab];
+  if (!rows.length) {
+    body.replaceChildren(el('div', { class: 'table-wrap' }, el('p', { class: 'empty' }, getRows(tab).length ? 'لا توجد نتائج تطابق الفلاتر الحالية.' : 'لا توجد بيانات بعد. استخدم أزرار الرفع أو اللصق في الأعلى.')));
+    return;
+  }
+  const thead = el('thead', null, el('tr', null, cols.map(col => {
+    if (col.sortable === false) return el('th', { scope: 'col' }, col.label);
+    const active = sortKey === col.key;
+    const dir = active ? (f.sortDir === 'asc' ? 'ascending' : 'descending') : 'none';
+    const btn = el('button', { type: 'button', onclick: () => {
+      const cur = resolvedSortKey(tab);
+      const nextDir = cur === col.key ? (state.filters[tab].sortDir === 'asc' ? 'desc' : 'asc') : (col.type === 'date' || col.type === 'money' || col.type === 'score' ? 'desc' : 'asc');
+      setFilter(tab, { sortKey: col.key, sortDir: nextDir });
+      syncToolbar(tab);
+      const again = document.querySelector('#body-' + tab + ' th[data-key="' + col.key + '"] button');
+      if (again) again.focus();
+    } }, col.label, el('span', { 'aria-hidden': 'true' }, active ? (f.sortDir === 'asc' ? '▲' : '▼') : '↕'));
+    return el('th', { scope: 'col', 'aria-sort': dir, 'data-key': col.key }, btn);
+  })));
+  const kind = tab === 'announcements' ? 'announcement' : 'tender';
+  const tbody = el('tbody', null, slice.map(r => {
+    const tr = el('tr', { tabindex: '0', 'aria-label': 'عرض تفاصيل: ' + (r.title || r.company || '') });
+    tr.addEventListener('click', () => openDetails(kind, r.id));
+    tr.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === tr) { e.preventDefault(); openDetails(kind, r.id); } });
+    for (const col of cols) {
+      tr.append(el('td', { 'data-label': col.label, class: col.type === 'money' || col.type === 'date' || col.type === 'score' ? 'num' : col.type === 'title' ? 'title-cell' : null }, cellContent(col, r, tab)));
+    }
+    return tr;
+  }));
+  const table = el('table', { class: 'data' }, el('caption', { class: 'sr-only' }, SHEET_NAMES[tab] + ' — صفحة ' + page + ' من ' + pages), thead, tbody);
+  const pager = el('nav', { class: 'pager', 'aria-label': 'التنقل بين الصفحات' },
+    el('button', { type: 'button', class: 'btn small', disabled: page <= 1, onclick: () => { ui.pages[tab] = page - 1; renderTableBody(tab); } }, 'السابق'),
+    el('span', null, 'صفحة ' + numFmt.format(page) + ' من ' + numFmt.format(pages)),
+    el('button', { type: 'button', class: 'btn small', disabled: page >= pages, onclick: () => { ui.pages[tab] = page + 1; renderTableBody(tab); } }, 'التالي'));
+  body.replaceChildren(el('div', { class: 'table-wrap' }, table), pager);
+}
+
+/* --- نافذة التفاصيل --- */
+let detailsCtx = null;
+function kvList(pairs) {
+  const dl = el('dl', { class: 'kv' });
+  for (const [k, v] of pairs) dl.append(el('dt', null, k), el('dd', null, v == null || v === '' ? '—' : v));
+  return dl;
+}
+function openDetails(kind, id) {
+  detailsCtx = { kind, id };
+  const dlg = $('#dlg-details');
+  renderDetails();
+  if (!dlg.open) dlg.showModal();
+}
+function renderDetails() {
+  if (!detailsCtx) return;
+  const body = $('#details-body');
+  body.replaceChildren();
+  const { kind, id } = detailsCtx;
+  if (kind === 'tender') {
+    const t = tenderById(id);
+    if (!t) { body.append(el('p', null, 'السجل لم يعد موجودًا.')); return; }
+    $('#details-title').textContent = 'تفاصيل المنافسة';
+    body.append(recordActions('tenders', t.id));
+    body.append(el('h3', { class: 'h3' }, t.title), kvList([
+      ['رقم المنافسة', t.tenderNo], ['الجهة', t.agency], ['النشاط', t.activity], ['الحالة', statusBadge(t.status)],
+      ['الفئات', catChips(t.categories)], ['تاريخ النشر', t.pubDate], ['تاريخ الإغلاق', t.closeDate], ['تاريخ الترسية', t.awardDate],
+      ['الشركة الفائزة', t.winner], ['قيمة الترسية', fmtMoney(t.awardValue)], ['المصدر', t.source + (t.sample ? ' (تجريبي)' : '')], ['وقت الاستيراد', t.importedAt]
+    ]));
+    if (isAwardedWithWinner(t)) body.append(renderLinkSection(t));
+  } else {
+    const a = announcementById(id);
+    if (!a) { body.append(el('p', null, 'السجل لم يعد موجودًا.')); return; }
+    $('#details-title').textContent = 'تفاصيل الإعلان';
+    const url = safeUrl(a.url);
+    const link = url ? el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, 'فتح الإعلان') : null;
+    body.append(recordActions('announcements', a.id));
+    body.append(el('h3', { class: 'h3' }, a.company), kvList([
+      ['الرمز', a.symbol], ['تاريخ الإعلان', a.annDate], ['العنوان', a.title], ['الطرف الآخر', a.counterparty], ['القيمة', fmtMoney(a.value)],
+      ['المدة', a.duration], ['الأثر المالي', a.impact], ['الفئات', catChips(a.categories)], ['الرابط', link], ['وقت الاستيراد', a.importedAt]
+    ]));
+    const linked = state.links.filter(l => l.announcementId === a.id && l.linkStatus !== 'rejected');
+    const sec = el('div', { class: 'section' }, el('h3', { class: 'h3' }, 'الترسيات المرتبطة'));
+    if (!linked.length) sec.append(el('p', { class: 'muted' }, 'لا توجد ترسية مرتبطة بهذا الإعلان.'));
+    for (const l of linked) {
+      const t = tenderById(l.tenderId);
+      if (!t) continue;
+      sec.append(el('p', null, linkBadge(l.linkStatus), ' ', el('button', { type: 'button', class: 'btn small', onclick: () => openDetails('tender', t.id) }, t.title), ' — الثقة ' + l.score));
+    }
+    body.append(sec);
+  }
+}
+function renderLinkSection(t) {
+  const sec = el('div', { class: 'section' }, el('h3', { class: 'h3' }, 'الربط بإعلانات تداول'));
+  const m = state.matchMap.get(t.id);
+  sec.append(el('p', null, 'حالة الترسية في السوق: ', awardBadge(m ? m.awardStatus : '')));
+  const a = m && m.announcementId ? announcementById(m.announcementId) : null;
+  if (a) {
+    const sp = scoreBreakdown(t.id, a.id);
+    sec.append(kvList([['الإعلان', a.title], ['الشركة', a.company], ['تاريخ الإعلان', a.annDate], ['قيمة الإعلان', fmtMoney(a.value)], ['حالة الربط', linkBadge(m.linkStatus)]]));
+    if (sp) {
+      const pct = x => Math.round(x * 100) + '%';
+      sec.append(el('table', { class: 'breakdown' },
+        el('caption', { class: 'sr-only' }, 'تفصيل درجة الربط'),
+        el('thead', null, el('tr', null, el('th', { scope: 'col' }, 'العنصر'), el('th', { scope: 'col' }, 'القياس'), el('th', { scope: 'col' }, 'النقاط'))),
+        el('tbody', null,
+          el('tr', null, el('td', null, 'تشابه اسم الشركة (×55)'), el('td', null, pct(sp.nameSim)), el('td', null, sp.namePts.toFixed(1))),
+          el('tr', null, el('td', null, 'تشابه الجهة (×20)'), el('td', null, pct(sp.agencySim)), el('td', null, sp.agencyPts.toFixed(1))),
+          el('tr', null, el('td', null, 'فرق القيمة (حتى 15)'), el('td', null, sp.valueDiff == null ? 'غير متاح' : pct(sp.valueDiff)), el('td', null, String(sp.valuePts))),
+          el('tr', null, el('td', null, 'فرق التاريخ (حتى 10)'), el('td', null, sp.days == null ? 'غير متاح' : Math.round(sp.days) + ' يوم'), el('td', null, sp.datePts.toFixed(1))),
+          el('tr', null, el('th', { scope: 'row' }, 'الدرجة'), el('td', null, ''), el('th', null, String(sp.total))))));
+    }
+    const actions = el('div', { class: 'row-actions' });
+    if (m.linkStatus === 'suggested') actions.append(el('button', { type: 'button', class: 'btn primary', onclick: () => doLinkAction('confirm', t.id, a.id) }, 'تأكيد الربط'));
+    if (m.linkStatus === 'confirmed') actions.append(el('button', { type: 'button', class: 'btn', onclick: () => doLinkAction('unconfirm', t.id, a.id) }, 'إلغاء التأكيد'));
+    actions.append(el('button', { type: 'button', class: 'btn danger', onclick: () => doLinkAction('reject', t.id, a.id) }, 'رفض هذا الربط'));
+    sec.append(actions);
+  } else {
+    sec.append(el('p', { class: 'muted' }, 'لا يوجد ربط حاليًا لهذه الترسية.'));
+  }
+  const cands = manualCandidates(t.id, 50);
+  if (cands.length) {
+    const sel = el('select', { class: 'inp', id: 'manual-link' }, cands.map(c => el('option', { value: c.a.id },
+      c.a.company + ' — ' + (c.a.title || '').slice(0, 60) + ' (' + Math.round(c.sim * 100) + '%)')));
+    sec.append(el('h3', { class: 'h3' }, 'ربط يدوي'), el('label', { class: 'field', for: 'manual-link' }, 'اختر إعلانًا (مرتب حسب تشابه اسم الشركة)', sel),
+      el('div', { style: 'margin-top:8px' }, el('button', { type: 'button', class: 'btn primary', onclick: () => doLinkAction('confirm', t.id, sel.value) }, 'ربط وتأكيد')));
+  }
+  const rej = state.links.filter(l => l.tenderId === t.id && l.linkStatus === 'rejected');
+  if (rej.length) sec.append(el('p', { class: 'muted' }, 'أزواج مرفوضة لن تُقترح مجددًا: ' + rej.length));
+  return sec;
+}
+async function doLinkAction(action, tenderId, announcementId) {
+  try {
+    if (action === 'confirm') await confirmLink(tenderId, announcementId);
+    else if (action === 'unconfirm') await unconfirmLink(tenderId, announcementId);
+    else if (action === 'reject') await rejectLink(tenderId, announcementId);
+    toast(action === 'confirm' ? 'تم تأكيد الربط.' : action === 'unconfirm' ? 'تم إلغاء التأكيد.' : 'تم رفض الربط ولن يُقترح مجددًا.');
+    if ($('#dlg-details').open) renderDetails();
+  } catch (e) {
+    toast('تعذر تنفيذ العملية: ' + (e && e.message ? e.message : 'خطأ غير معروف'), 'error');
+  }
+}
+
+/* --- نوافذ الاستيراد --- */
+function cellText(v) {
+  if (v instanceof Date) return parseDate(v) || '';
+  return v == null ? '' : String(v);
+}
+function openMappingDialog(kind, parsed) {
+  return new Promise(resolve => {
+    const dlg = $('#dlg-map'), body = $('#map-body'), okBtn = $('#map-ok'), cancelBtn = $('#map-cancel');
+    $('#map-title').textContent = 'مطابقة الأعمدة — ' + (kind === 'tenders' ? 'المنافسات' : 'الإعلانات');
+    body.replaceChildren();
+    const defs = FIELD_DEFS[kind];
+    const auto = autoMap(kind, parsed.headers, state.mappings[kind]);
+    const selects = {};
+    const grid = el('div', { class: 'map-grid' });
+    for (const d of defs) {
+      const sid = 'map-' + d.key;
+      const sel = el('select', { id: sid, class: 'inp' }, el('option', { value: '' }, '— بدون —'), parsed.headers.map(h => el('option', { value: h }, h)));
+      sel.value = auto[d.key] || '';
+      sel.addEventListener('change', update);
+      selects[d.key] = sel;
+      grid.append(el('label', { for: sid, class: 'map-label' }, d.label + (d.required ? ' (إلزامي)' : '')), sel);
+    }
+    const msg = el('p', { class: 'form-msg', role: 'status' });
+    const prev = el('div', { class: 'table-wrap' });
+    body.append(el('p', { class: 'muted' }, 'الملف يحتوي ' + numFmt.format(parsed.rows.length) + ' صفًا. راجع الربط المقترح ثم اضغط «استيراد».'), grid, msg, el('h3', { class: 'h3' }, 'معاينة أول 5 صفوف'), prev);
+    function current() {
+      const m = {};
+      for (const d of defs) if (selects[d.key].value) m[d.key] = selects[d.key].value;
+      return m;
+    }
+    function update() {
+      const m = current();
+      const req = defs.find(d => d.required);
+      const ok = !!m[req.key];
+      okBtn.disabled = !ok;
+      msg.textContent = ok ? '' : (kind === 'tenders' ? 'لم يُعثر على عمود الاسم (اسم المنافسة): اختر العمود المناسب من القائمة.' : 'لم يُعثر على عمود اسم الشركة: اختر العمود المناسب من القائمة.');
+      msg.className = 'form-msg' + (ok ? '' : ' error');
+      const used = defs.filter(d => m[d.key]);
+      if (!used.length) { prev.replaceChildren(el('p', { class: 'empty' }, 'لا توجد أعمدة مربوطة بعد.')); return; }
+      prev.replaceChildren(el('table', { class: 'mini' },
+        el('thead', null, el('tr', null, used.map(d => el('th', { scope: 'col' }, d.label)))),
+        el('tbody', null, parsed.rows.slice(0, 5).map(r => el('tr', null, used.map(d => el('td', null, cellText(r[m[d.key]]))))))));
+    }
+    update();
+    if (okBtn.disabled) toast(msg.textContent, 'error');
+    let done = false;
+    const finish = val => {
+      if (done) return;
+      done = true;
+      okBtn.onclick = null; cancelBtn.onclick = null; dlg.onclose = null;
+      if (dlg.open) dlg.close();
+      resolve(val);
+    };
+    okBtn.onclick = () => finish(current());
+    cancelBtn.onclick = () => finish(null);
+    dlg.onclose = () => finish(null);
+    dlg.showModal();
+  });
+}
+function summarizeImport(res, kind) {
+  const parts = ['تم استيراد ' + (kind === 'tenders' ? 'المنافسات' : 'الإعلانات') + ': ' + res.added + ' جديدة، ' + res.updated + ' محدّثة'];
+  if (res.unchanged) parts.push(res.unchanged + ' بلا تغيير');
+  if (res.skipped) parts.push('تم تجاوز ' + res.skipped + ' صف تالف أو بلا اسم');
+  toast(parts.join('، ') + '.');
+  if (res.badDates) toast('تحذير: ' + res.badDates + ' صف يحتوي تاريخًا غير مقروء، وتُرك التاريخ فارغًا. راجع صيغة التاريخ في الملف.', 'warn');
+}
+async function handleFile(file, kind) {
+  let parsed;
+  try {
+    parsed = await readFile(file);
+  } catch (e) {
+    toast(e && e.message ? e.message : 'تعذر قراءة الملف.', 'error');
+    return;
+  }
+  if (!parsed.rows.length) { toast('الملف لا يحتوي صفوف بيانات تحت صف العناوين.', 'error'); return; }
+  const mapping = await openMappingDialog(kind, parsed);
+  if (!mapping) return;
+  state.mappings[kind] = mapping;
+  try {
+    const res = await importRows(kind, parsed.rows, mapping, { source: 'file' });
+    summarizeImport(res, kind);
+  } catch (e) {
+    toast(e && e.message ? e.message : 'تعذر الاستيراد.', 'error');
+  }
+}
+function openPasteDialog() {
+  const dlg = $('#dlg-paste'), body = $('#paste-body'), foot = $('#paste-foot');
+  const ta = el('textarea', { class: 'inp', id: 'paste-text', rows: '10', placeholder: 'مثال: تعلن شركة ... عن توقيع عقد مع ... بقيمة 12.5 مليون ريال لمدة سنتين\n\n(افصل بين الإعلانات بسطر فارغ)' });
+  const msg = el('p', { class: 'form-msg', role: 'status' });
+  body.replaceChildren(el('label', { class: 'field', for: 'paste-text' }, 'نص الإعلان أو عدة إعلانات', ta), msg);
+  const extract = el('button', { type: 'button', class: 'btn primary', onclick: () => {
+    const list = parseAnnouncementText(ta.value);
+    if (!list.length) { msg.textContent = 'لم يُعثر على إعلان: تأكد أن النص يحتوي صيغة «تعلن شركة ... عن».'; msg.className = 'form-msg error'; return; }
+    showPastePreview(list);
+  } }, 'استخراج');
+  foot.replaceChildren(extract, el('button', { type: 'button', class: 'btn', onclick: () => dlg.close() }, 'إلغاء'));
+  if (!dlg.open) dlg.showModal();
+  ta.focus();
+}
+function showPastePreview(list) {
+  const dlg = $('#dlg-paste'), body = $('#paste-body'), foot = $('#paste-foot');
+  const fields = [['company', 'الشركة'], ['symbol', 'الرمز'], ['annDate', 'تاريخ الإعلان'], ['counterparty', 'الطرف الآخر'], ['value', 'القيمة (ريال)'], ['duration', 'المدة'], ['title', 'العنوان']];
+  const forms = list.map((a, i) => {
+    const inputs = {};
+    const grid = el('div', { class: 'grid2' });
+    for (const [k, label] of fields) {
+      const iid = 'paste-' + i + '-' + k;
+      const inp = k === 'title' ? el('textarea', { class: 'inp', id: iid, rows: '3' }) : el('input', { class: 'inp', id: iid, type: k === 'annDate' ? 'date' : 'text' });
+      inp.value = a[k] == null ? '' : String(a[k]);
+      inputs[k] = inp;
+      grid.append(el('label', { class: 'field', for: iid, style: k === 'title' ? 'grid-column:1/-1' : null }, label, inp));
+    }
+    const keep = el('input', { type: 'checkbox', id: 'paste-keep-' + i, checked: true });
+    return { inputs, keep, node: el('div', { class: 'paste-item' }, el('label', { class: 'check', for: keep.id }, keep, 'حفظ الإعلان ' + (i + 1)), grid) };
+  });
+  body.replaceChildren(el('p', { class: 'muted' }, 'راجع القيم المستخرجة وعدّلها قبل الحفظ.'), ...forms.map(f => f.node));
+  const save = el('button', { type: 'button', class: 'btn primary', onclick: async () => {
+    const rows = forms.filter(f => f.keep.checked).map(f => {
+      const o = {};
+      for (const [k] of fields) o[k] = f.inputs[k].value;
+      return o;
+    }).filter(o => o.company.trim());
+    if (!rows.length) { toast('لا يوجد إعلان للحفظ: اسم الشركة مطلوب.', 'error'); return; }
+    const mapping = {};
+    for (const [k] of fields) mapping[k] = k;
+    dlg.close();
+    try {
+      const res = await importRows('announcements', rows, mapping, { source: 'paste' });
+      summarizeImport(res, 'announcements');
+    } catch (e) {
+      toast(e && e.message ? e.message : 'تعذر حفظ الإعلانات.', 'error');
+    }
+  } }, 'حفظ');
+  foot.replaceChildren(save, el('button', { type: 'button', class: 'btn', onclick: openPasteDialog }, 'رجوع'), el('button', { type: 'button', class: 'btn', onclick: () => dlg.close() }, 'إلغاء'));
+}
+function confirmDialog(title, message, okLabel) {
+  return new Promise(resolve => {
+    const dlg = $('#dlg-confirm'), ok = $('#confirm-ok'), cancel = $('#confirm-cancel');
+    $('#confirm-title').textContent = title;
+    $('#confirm-body').replaceChildren(el('p', null, message));
+    ok.textContent = okLabel || 'موافق';
+    let done = false;
+    const finish = v => { if (done) return; done = true; ok.onclick = null; cancel.onclick = null; dlg.onclose = null; if (dlg.open) dlg.close(); resolve(v); };
+    ok.onclick = () => finish(true);
+    cancel.onclick = () => finish(false);
+    dlg.onclose = () => finish(false);
+    dlg.showModal();
+  });
+}
+
+/* --- الإضافة والتعديل اليدوي --- */
+const EDIT_FIELDS = {
+  tenders: [
+    ['tenderNo', 'رقم المنافسة', 'text'], ['title', 'اسم المنافسة (إلزامي)', 'area'], ['agency', 'الجهة الحكومية', 'text'], ['activity', 'النشاط', 'text'],
+    ['status', 'الحالة', 'status'], ['pubDate', 'تاريخ النشر', 'date'], ['closeDate', 'تاريخ الإغلاق', 'date'], ['awardDate', 'تاريخ الترسية', 'date'],
+    ['winner', 'الشركة الفائزة', 'text'], ['awardValue', 'قيمة الترسية (ريال)', 'text']
+  ],
+  announcements: [
+    ['company', 'الشركة (إلزامي)', 'text'], ['symbol', 'الرمز', 'text'], ['annDate', 'تاريخ الإعلان', 'date'], ['title', 'عنوان الإعلان', 'area'],
+    ['counterparty', 'الطرف الآخر', 'text'], ['value', 'القيمة (ريال)', 'text'], ['duration', 'المدة', 'text'], ['impact', 'الأثر المالي', 'text'], ['url', 'الرابط (https://)', 'url']
+  ]
+};
+function recordActions(kind, id) {
+  return el('div', { class: 'row-actions', style: 'margin-bottom:8px' },
+    el('button', { type: 'button', class: 'btn small primary', onclick: () => openEditDialog(kind, id) }, 'تعديل'),
+    el('button', { type: 'button', class: 'btn small danger', onclick: async () => {
+      const name = kind === 'tenders' ? 'المنافسة' : 'الإعلان';
+      if (!(await confirmDialog('حذف ' + name, 'سيتم حذف ' + name + ' وأي ربط مرتبط بها نهائيًا. متابعة؟', 'حذف'))) return;
+      try {
+        await deleteRecord(kind, id);
+        if ($('#dlg-details').open) $('#dlg-details').close();
+        toast('تم حذف ' + name + '.');
+      } catch (e) { toast('تعذر الحذف: ' + (e && e.message ? e.message : ''), 'error'); }
+    } }, 'حذف'));
+}
+function openEditDialog(kind, id) {
+  const dlg = $('#dlg-edit'), body = $('#edit-body'), save = $('#edit-save'), cancel = $('#edit-cancel'), close = $('#edit-close');
+  const rec = id ? (kind === 'tenders' ? tenderById(id) : announcementById(id)) : null;
+  if (id && !rec) { toast('السجل لم يعد موجودًا.', 'error'); return; }
+  $('#edit-title').textContent = (rec ? 'تعديل ' : 'إضافة ') + (kind === 'tenders' ? 'منافسة' : 'إعلان');
+  const inputs = {};
+  const grid = el('div', { class: 'grid2', style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px' });
+  for (const [key, label, type] of EDIT_FIELDS[kind]) {
+    const iid = 'ef-' + key;
+    let inp;
+    if (type === 'area') inp = el('textarea', { class: 'inp', id: iid, rows: '3' });
+    else if (type === 'status') inp = el('select', { class: 'inp', id: iid }, Object.keys(STATUS_LABELS).map(k => el('option', { value: k }, STATUS_LABELS[k])));
+    else inp = el('input', { class: 'inp', id: iid, type: type === 'date' ? 'date' : type === 'url' ? 'url' : 'text', dir: type === 'url' ? 'ltr' : null });
+    const v = rec ? rec[key] : (key === 'status' ? 'open' : '');
+    inp.value = v == null ? '' : String(v);
+    inputs[key] = inp;
+    grid.append(el('label', { class: 'field', for: iid, style: type === 'area' ? 'grid-column:1/-1' : null }, label, inp));
+  }
+  const msg = el('p', { class: 'form-msg', role: 'status' });
+  body.replaceChildren(el('p', { class: 'muted' }, kind === 'tenders' ? 'اختر الحالة «مرساة» واكتب الشركة الفائزة لتظهر في الترسيات والربط.' : 'يُعاد حساب الربط مع الترسيات تلقائيًا بعد الحفظ.'), grid, msg);
+  let busy = false;
+  const finish = () => { save.onclick = null; cancel.onclick = null; close.onclick = null; if (dlg.open) dlg.close(); };
+  save.onclick = async () => {
+    if (busy) return;
+    const fields = {};
+    for (const k of Object.keys(inputs)) fields[k] = inputs[k].value;
+    busy = true; save.disabled = true;
+    try {
+      const newId = await saveManualRecord(kind, id, fields);
+      finish();
+      toast(rec ? 'تم حفظ التعديل.' : 'تمت الإضافة.');
+      openDetails(kind === 'tenders' ? 'tender' : 'announcement', newId);
+    } catch (e) {
+      msg.textContent = e && e.message ? e.message : 'تعذر الحفظ.';
+      msg.className = 'form-msg error';
+    } finally {
+      busy = false; save.disabled = false;
+    }
+  };
+  cancel.onclick = finish;
+  close.onclick = finish;
+  dlg.showModal();
+  const first = inputs[kind === 'tenders' ? 'title' : 'company'];
+  if (first) first.focus();
+}
+
+/* --- الإعدادات --- */
+function renderSettings() {
+  const panel = $('#panel-settings');
+  panel.replaceChildren();
+  const dictBox = el('div', { class: 'box' }, el('h2', null, 'قاموس الفئات التقنية'), el('p', { class: 'muted' }, 'افصل الكلمات بفاصلة أو سطر جديد. أي تعديل يعيد تصنيف كل السجلات فورًا.'));
+  const applyDict = debounce(() => {
+    reclassifyAll();
+    scheduleSave();
+    emit('change');
+    toast('تم تحديث القاموس وإعادة التصنيف.');
+  }, 500);
+  CATEGORIES.forEach((cat, i) => {
+    const tid = 'dict-' + i;
+    const ta = el('textarea', { class: 'inp', id: tid, rows: '3' });
+    ta.value = (state.settings.dict[cat] || []).join('، ');
+    ta.addEventListener('input', () => {
+      state.settings.dict[cat] = ta.value.split(/[,،\n]+/).map(s => s.trim()).filter(Boolean);
+      compiledDict = null;
+      applyDict();
+    });
+    dictBox.append(el('div', { class: 'dict-item' }, el('label', { for: tid }, cat), ta));
+  });
+  dictBox.append(el('button', { type: 'button', class: 'btn', onclick: async () => {
+    if (!(await confirmDialog('استعادة القاموس', 'سيُستبدل القاموس الحالي بالقاموس الافتراضي. متابعة؟', 'استعادة'))) return;
+    state.settings.dict = JSON.parse(JSON.stringify(DEFAULT_DICT));
+    reclassifyAll(); scheduleSave(); emit('change'); renderSettings();
+  } }, 'استعادة القاموس الافتراضي'));
+
+  const listedTa = el('textarea', { class: 'inp', id: 'set-listed', rows: '12', dir: 'auto' });
+  listedTa.value = state.settings.listed;
+  listedTa.addEventListener('input', debounce(() => { state.settings.listed = listedTa.value; scheduleSave(); runMatching().catch(() => {}); }, 600));
+  const listedBox = el('div', { class: 'box' }, el('h2', null, 'الشركات المدرجة'),
+    el('p', { class: 'note', role: 'note' }, 'راجع الرموز قبل الاعتماد: القائمة المبدئية للاسترشاد وقد تحتوي رموزًا أو أسماء غير دقيقة.'),
+    el('label', { class: 'field', for: 'set-listed' }, 'سطر لكل شركة بالصيغة: الرمز | الاسم / اسم بديل', listedTa),
+    el('p', { class: 'muted' }, 'تُضاف تلقائيًا كل شركة ظهرت في إعلان تداول. الشركة تُعد مدرجة عند تشابه 80% أو أكثر.'));
+
+  const apiInp = el('input', { class: 'inp', id: 'set-api', type: 'url', dir: 'ltr', placeholder: 'http://localhost:8787/data.json' });
+  apiInp.value = state.settings.apiUrl;
+  apiInp.addEventListener('input', debounce(() => { state.settings.apiUrl = apiInp.value.trim(); scheduleSave(); }, 300));
+  const themeSel = el('select', { class: 'inp', id: 'set-theme' }, el('option', { value: 'system' }, 'حسب النظام'), el('option', { value: 'light' }, 'فاتح'), el('option', { value: 'dark' }, 'ليلي'));
+  themeSel.value = state.settings.theme;
+  themeSel.addEventListener('change', () => { applyTheme(themeSel.value); scheduleSave(); });
+  const generalBox = el('div', { class: 'box' }, el('h2', null, 'الاتصال والمظهر'),
+    el('label', { class: 'field', for: 'set-api' }, 'رابط API (GET فقط، يبدأ بـ https:// أو http://localhost)', apiInp),
+    el('p', { class: 'muted' }, 'طلب GET فقط، ويتوقع JSON بالشكل {"tenders": [...], "announcements": [...]}. البيانات المكررة تُحدَّث ولا تتكرر.'),
+    (() => {
+      const cb = el('input', { type: 'checkbox', id: 'set-auto', checked: state.settings.autoRefresh });
+      cb.addEventListener('change', () => { state.settings.autoRefresh = cb.checked; scheduleSave(); if (cb.checked) autoRefreshCheck(); });
+      return el('label', { class: 'check', for: 'set-auto' }, cb, 'تحديث تلقائي يومي (عند فتح الصفحة، وكل 24 ساعة ما دامت مفتوحة)');
+    })(),
+    el('p', { class: 'muted' }, 'آخر تحديث ناجح: ' + (state.lastRefresh ? new Date(state.lastRefresh).toLocaleString('ar-SA-u-nu-latn', { timeZone: 'Asia/Riyadh' }) : 'لم يتم بعد')),
+    el('div', { style: 'margin-top:8px' }, el('button', { type: 'button', class: 'btn primary', onclick: () => refreshFromApi() }, 'تحديث الآن')),
+    el('label', { class: 'field', for: 'set-theme', style: 'margin-top:12px' }, 'الوضع الليلي', themeSel),
+    el('p', { class: 'muted' }, 'التخزين الحالي: ' + (state.storageMode === 'idb' ? 'IndexedDB' : state.storageMode === 'ls' ? 'localStorage (احتياطي)' : 'الذاكرة فقط')));
+
+  const clearInp = el('input', { class: 'inp', id: 'set-clear', type: 'text', placeholder: 'اكتب: مسح' });
+  const dataBox = el('div', { class: 'box' }, el('h2', null, 'البيانات والنسخ الاحتياطي'),
+    el('div', { class: 'row-actions' },
+      el('button', { type: 'button', class: 'btn', onclick: exportBackup }, 'تصدير نسخة JSON'),
+      el('button', { type: 'button', class: 'btn', onclick: () => $('#backup-input').click() }, 'استيراد نسخة JSON'),
+      el('button', { type: 'button', class: 'btn', onclick: deleteSampleData }, 'حذف البيانات التجريبية')),
+    el('div', { class: 'section' },
+      el('label', { class: 'field', for: 'set-clear' }, 'لمسح كل المنافسات والإعلانات والروابط اكتب كلمة «مسح» ثم اضغط الزر. تبقى الإعدادات.', clearInp),
+      el('div', { style: 'margin-top:8px' }, el('button', { type: 'button', class: 'btn danger', onclick: () => clearAllData(clearInp) }, 'مسح البيانات'))));
+  panel.append(el('div', { class: 'settings-grid' }, dictBox, el('div', null, listedBox, el('div', { style: 'height:12px' }), generalBox, el('div', { style: 'height:12px' }), dataBox)));
+}
+function exportBackup() {
+  try {
+    const blob = new Blob([JSON.stringify(snapshot(), null, 2)], { type: 'application/json' });
+    downloadBlob(blob, 'radar-awards-backup-' + todayRiyadh() + '.json');
+    toast('تم تصدير النسخة الاحتياطية.');
+  } catch (e) {
+    toast('تعذر تصدير النسخة الاحتياطية: ' + (e && e.message ? e.message : ''), 'error');
+  }
+}
+async function importBackupFile(file) {
+  try {
+    if (!/\.json$/i.test(file.name || '')) throw new Error('ملف النسخة الاحتياطية يجب أن يكون بصيغة JSON.');
+    const text = await file.text();
+    let obj;
+    try { obj = JSON.parse(text); } catch (e) { throw new Error('الملف ليس JSON صالحًا: اختر ملف نسخة صدّرته المنصة.'); }
+    const sum = validateBackup(obj);
+    const ok = await confirmDialog('استبدال البيانات', 'سيتم استبدال البيانات الحالية بمحتوى النسخة: ' + sum.tenders + ' منافسة، و' + sum.announcements + ' إعلان، و' + sum.links + ' ربط. متابعة؟', 'استبدال');
+    if (!ok) return;
+    hydrate(obj, false);
+    applyTheme(state.settings.theme);
+    await flush();
+    await runMatching();
+    renderAll();
+    toast('تمت استعادة النسخة الاحتياطية.');
+  } catch (e) {
+    toast(e && e.message ? e.message : 'تعذر استيراد النسخة.', 'error');
+  }
+}
+async function deleteSampleData() {
+  const n = state.tenders.filter(t => t.sample).length + state.announcements.filter(a => a.sample).length;
+  if (!(await confirmDialog('حذف البيانات التجريبية', 'سيتم حذف ' + n + ' سجل تجريبي وأسطر الشركات التجريبية من قائمة المدرجين فقط. متابعة؟', 'حذف'))) return;
+  const tIds = new Set(state.tenders.filter(t => t.sample).map(t => t.id));
+  const aIds = new Set(state.announcements.filter(a => a.sample).map(a => a.id));
+  state.tenders = state.tenders.filter(t => !t.sample);
+  state.announcements = state.announcements.filter(a => !a.sample);
+  state.links = state.links.filter(l => !tIds.has(l.tenderId) && !aIds.has(l.announcementId));
+  state.settings.listed = state.settings.listed.split('\n').filter(l => !l.includes(SAMPLE_TAG)).join('\n');
+  bump();
+  scheduleSave();
+  await runMatching();
+  renderAll();
+  toast('تم حذف البيانات التجريبية.');
+}
+async function clearAllData(inp) {
+  if (inp.value.trim() !== 'مسح') { toast('للتأكيد اكتب كلمة «مسح» في الحقل ثم أعد المحاولة.', 'error'); inp.focus(); return; }
+  state.tenders = [];
+  state.announcements = [];
+  state.links = [];
+  state.seeded = true;
+  inp.value = '';
+  bump();
+  scheduleSave();
+  await runMatching();
+  renderAll();
+  toast('تم مسح البيانات. بقيت الإعدادات كما هي.');
+}
+function identityMapping(kind, rows) {
+  const headers = collectHeaders(rows.filter(r => r && typeof r === 'object'));
+  const req = kind === 'tenders' ? 'title' : 'company';
+  if (!headers.includes(req)) return null;
+  const m = {};
+  for (const d of FIELD_DEFS[kind]) if (headers.includes(d.key)) m[d.key] = d.key;
+  return m;
+}
+let refreshing = false;
+async function refreshFromApi(opts) {
+  const auto = !!(opts && opts.auto);
+  if (refreshing) return;
+  refreshing = true;
+  const btn = $('#btn-refresh');
+  btn.disabled = true;
+  try {
+    if (!state.settings.apiUrl) throw new Error('لم يُحدد رابط مصدر البيانات: أضفه من تبويب الإعدادات ثم أعد المحاولة.');
+    toast(auto ? 'تحديث يومي تلقائي: جارٍ جلب البيانات…' : 'جارٍ جلب البيانات من المصدر…');
+    const data = await fetchApi(state.settings.apiUrl);
+    let any = false;
+    if (data.tenders.length) { const r = await importRows('tenders', data.tenders, identityMapping('tenders', data.tenders), { source: 'api' }); summarizeImport(r, 'tenders'); any = true; }
+    if (data.announcements.length) { const r = await importRows('announcements', data.announcements, identityMapping('announcements', data.announcements), { source: 'api' }); summarizeImport(r, 'announcements'); any = true; }
+    state.lastRefresh = new Date().toISOString();
+    scheduleSave();
+    emit('change');
+    if (!any) toast('المصدر أعاد قوائم فارغة: لا توجد بيانات جديدة.', 'warn');
+  } catch (e) {
+    toast((auto ? 'فشل التحديث التلقائي: ' : '') + (e && e.message ? e.message : 'تعذر التحديث.'), 'error');
+  } finally {
+    refreshing = false;
+    btn.disabled = false;
+  }
+}
+function autoRefreshCheck() {
+  if (!state.settings.autoRefresh || !state.settings.apiUrl || refreshing) return;
+  const last = state.lastRefresh ? Date.parse(state.lastRefresh) : 0;
+  if (!last || Date.now() - last >= AUTO_REFRESH_MS) refreshFromApi({ auto: true });
+}
+function doExport(scope) {
+  try {
+    const wb = state.libs.xlsx ? buildWorkbook(scope) : null;
+    if (wb) {
+      window.XLSX.writeFile(wb, exportFileName('xlsx'), { compression: true });
+      toast(scope === 'view' ? 'تم تصدير المعروض إلى Excel.' : 'تم تصدير كل البيانات إلى Excel.');
+    } else {
+      downloadBlob(new Blob([buildCsv(scope)], { type: 'text/csv;charset=utf-8' }), exportFileName('csv'));
+      toast('مكتبة Excel غير متاحة: تم التصدير بصيغة CSV بدلًا من ذلك.', 'warn');
+    }
+  } catch (e) {
+    toast('تعذر التصدير: ' + (e && e.message ? e.message : 'خطأ غير معروف'), 'error');
+  }
+}
+function showLibBanner() {
+  const missing = [];
+  if (!state.libs.xlsx) missing.push('SheetJS (التصدير وقراءة XLSX)');
+  if (!state.libs.chart) missing.push('Chart.js (الرسوم)');
+  const b = $('#lib-banner');
+  if (!missing.length) { b.hidden = true; return; }
+  b.textContent = 'تعذر تحميل: ' + missing.join('، ') + '. المنصة تعمل بشكل طبيعي؛ الرسوم تظهر كأشرطة مبسطة، والتصدير يكون بملف CSV، ورفع XLSX غير متاح (استخدم CSV).';
+  b.hidden = false;
+}
+
+/* =====================================================================
+   10) الأحداث
+   ===================================================================== */
+function bindEvents() {
+  const tablist = $('#tablist');
+  for (const t of TAB_IDS) $('#tab-' + t).addEventListener('click', () => activateTab(t));
+  tablist.addEventListener('keydown', e => {
+    const idx = TAB_IDS.indexOf(ui.tab);
+    let next = null;
+    if (e.key === 'ArrowLeft') next = (idx + 1) % TAB_IDS.length;
+    else if (e.key === 'ArrowRight') next = (idx - 1 + TAB_IDS.length) % TAB_IDS.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = TAB_IDS.length - 1;
+    if (next != null) { e.preventDefault(); activateTab(TAB_IDS[next], true); }
+  });
+  const fileInput = $('#file-input');
+  $('#btn-import-tenders').addEventListener('click', () => { fileInput.dataset.kind = 'tenders'; fileInput.value = ''; fileInput.click(); });
+  $('#btn-import-anns').addEventListener('click', () => { fileInput.dataset.kind = 'announcements'; fileInput.value = ''; fileInput.click(); });
+  fileInput.addEventListener('change', () => {
+    const f = fileInput.files && fileInput.files[0];
+    if (f) handleFile(f, fileInput.dataset.kind === 'announcements' ? 'announcements' : 'tenders');
+  });
+  const backupInput = $('#backup-input');
+  backupInput.addEventListener('change', () => {
+    const f = backupInput.files && backupInput.files[0];
+    if (f) importBackupFile(f);
+    backupInput.value = '';
+  });
+  $('#btn-paste').addEventListener('click', openPasteDialog);
+  $('#paste-close').addEventListener('click', () => $('#dlg-paste').close());
+  $('#btn-refresh').addEventListener('click', () => refreshFromApi());
+  $('#btn-export-view').addEventListener('click', () => doExport('view'));
+  $('#btn-export-all').addEventListener('click', () => doExport('all'));
+  $('#btn-theme').addEventListener('click', () => { applyTheme(effectiveDark() ? 'light' : 'dark'); scheduleSave(); });
+  $('#details-close').addEventListener('click', () => $('#dlg-details').close());
+  $('#dlg-details').addEventListener('close', () => { detailsCtx = null; });
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onMq = () => { if (state.settings.theme === 'system') { if (ui.tab === 'summary') renderSummary(); else ui.stale.add('summary'); } };
+    if (mq.addEventListener) mq.addEventListener('change', onMq);
+  }
+  on('change', () => {
+    for (const t of TAB_IDS) if (t !== 'settings') ui.stale.add(t);
+    if (ui.tab !== 'settings') renderTab(ui.tab);
+    if (detailsCtx && $('#dlg-details').open) renderDetails();
+  });
+  on('progress', setProgress);
+  on('message', m => toast(m.text, m.type));
+  window.addEventListener('error', e => {
+    toast('حدث خطأ غير متوقع: ' + (e && e.message ? e.message : '') + ' — أعد تحميل الصفحة إن استمر.', 'error');
+  });
+  window.addEventListener('unhandledrejection', e => {
+    e.preventDefault();
+    const r = e.reason;
+    toast('تعذر إكمال العملية: ' + (r && r.message ? r.message : 'خطأ غير معروف') + '.', 'error');
+  });
+}
+
+/* =====================================================================
+   11) التشغيل
+   ===================================================================== */
+function loadScript(url, globalName) {
+  return new Promise(resolve => {
+    if (window[globalName]) { resolve(true); return; }
+    let finished = false;
+    const s = document.createElement('script');
+    const timer = setTimeout(() => finish(false), LIB_TIMEOUT);
+    function finish(ok) {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      resolve(!!ok && !!window[globalName]);
+    }
+    s.src = url;
+    s.async = true;
+    s.onload = () => finish(true);
+    s.onerror = () => finish(false);
+    document.head.appendChild(s);
+  });
+}
+async function loadLibs() {
+  const [x, c] = await Promise.all([loadScript(LIB_URLS.xlsx, 'XLSX'), loadScript(LIB_URLS.chart, 'Chart')]);
+  state.libs.xlsx = x;
+  state.libs.chart = c;
+}
+async function boot() {
+  bindEvents();
+  const libsPromise = loadLibs().catch(() => {});
+  await Store.init();
+  state.storageMode = Store.mode;
+  let saved = null;
+  try { saved = await Store.load(); } catch (e) { saved = null; }
+  if (saved && validateStateShape(saved)) {
+    try { hydrate(saved, false); } catch (e) { seedSampleData(); }
+  } else {
+    seedSampleData();
+  }
+  state.prevVisit = state.lastVisit;
+  state.lastVisit = new Date().toISOString();
+  applyTheme(state.settings.theme);
+  bump();
+  renderAll();
+  scheduleSave();
+  await flush();
+  await runMatching();
+  await libsPromise;
+  showLibBanner();
+  bump();
+  renderAll();
+  await flush();
+  autoRefreshCheck();
+  setInterval(autoRefreshCheck, AUTO_CHECK_MS);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoRefreshCheck(); });
+}
+
+const ready = boot().catch(e => {
+  toast('تعذر تشغيل المنصة: ' + (e && e.message ? e.message : 'خطأ غير معروف'), 'error');
+});
+
+window.radar = {
+  ready,
+  state: () => state,
+  classify,
+  normalizeCompany,
+  nameSimilarity,
+  parseAmount,
+  parseDate,
+  parseAnnouncementText,
+  importRows: (kind, rows, mapping) => importRows(kind, rows, mapping, { source: 'script' }),
+  runMatching,
+  buildWorkbook: () => (state.libs.xlsx ? buildWorkbook('all') : null),
+  flush
+};
+
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "etimadMaxPages": 400,
+  "awardLookupsPerRun": 400,
+  "requestDelayMs": 1500,
+  "dailyAtRiyadh": "06:00",
+  "port": 8787,
+  "announcementSources": [
+    "https://www.saudiexchange.sa/wps/portal/saudiexchange/newsandreports/issuer-news/issuer-announcements?locale=ar"
+  ],
+  "announcementKeywords": ["ترسية", "توقيع عقد", "توقيع اتفاقية", "عقد", "أمر شراء", "تعميد", "مشروع"]
+}
