@@ -1,0 +1,98 @@
+=== 1) listing item raw
+status 200 application/json; charset=utf-8
+top keys data,totalCount,pageSize,queryString,currentPage
+{
+ "tenderId": 1121685,
+ "referenceNumber": "261139006831",
+ "tenderName": "أعمال إصلاح وصيانة لبعض مباني ومقرات الدفاع المدني بمنطقة نجران",
+ "tenderNumber": "2027/11",
+ "multipleSearch": null,
+ "agencyCode": null,
+ "branchId": 0,
+ "branchName": "ادارة المنافسات",
+ "agencyName": "الدفاع المدني",
+ "tenderIdString": "MAbXIEj9HKpXLEpaIwgEMQ==",
+ "tenderStatusId": 4,
+ "tenderStatusIdString": "6qPa1DWumsGG0KjPQhbCXA==",
+ "tenderStatusName": null,
+ "tenderTypeId": 1,
+ "tenderTypeName": "منافسة عامة",
+ "technicalOrganizationId": null,
+ "condetionalBookletPrice": 500,
+ "createdAt": "0001-01-01T00:00:00",
+ "lastEnqueriesDate": "2027-01-02T11:46:29.2381243",
+ "lastOfferPresentationDate": "2027-01-18T09:59:00",
+ "offersOpeningDate": "2027-01-19T10:00:00",
+ "lastEnqueriesDateHijri": "1448-07-24",
+ "offersOpeningDateHijri": "1448-08-11",
+ "lastOfferPresentationDateHijri": "1448-08-10",
+ "insideKSA": null,
+ "tenderActivityName": "مقاولات عامة للمباني (الانشاء، الإصلاح، الهدم، الترميم)",
+ "tenderActivityNameList": null,
+ "tenderActivityId": 202,
+ "submitionDate": "2026-12-23T11:46:29.2381728",
+ "financialFees": 500,
+ "invitationCost": 200,
+ "buyingCost": 500,
+ "hasInvitations": false,
+ "remainingDays": 25,
+ "remainingHours": 22,
+ "remainingMins": 0,
+ "currentDate": "2026-12-23T00:00:00+03:00",
+ "currentDateTime": "2026-12-23T11:58:35.6108128+03:00",
+ "currentTime": "00:00:00",
+ "isUGRP": false,
+ "ugrpRfxUrl": null,
+ "ugrpRFXResponseURL": null
+}
+=== 2) visitor page: form fields, selects, endpoints
+status 200 len 342225
+names: Layer 1 | searchText | __RequestVerificationToken | MultipleSearch | TenderCategory | TenderActivityId | ReferenceNumber | TenderNumber | agency | ConditionaBookletRange | PublishDateId | LastOfferPresentationDate | button | Ministry Of Finance | Path 5327 | Path 5328 | Path 5329 | Path 5330 | Path 5331 | Path 5332 | Path 5333 | Path 5334 | Path 5335 | Path 5336 | Path 5337 | Path 5338 | Path 5339 | Path 5340 | Path 5341 | Path 5342 | Path 5343 | Path 5344 | Path 5345 | Path 5346 | Path 5347 | Path 5348 | Path 5349 | Path 5350 | Path 5351 | Path 5352 | Path 5353 | Path 5354 | Path 5355 | Path 5356 | Path 5357 | Path 5358 | Path 5359 | Path 5360 | Path 5361 | Path 5362 | Path 5363 | Path 5364 | Path 5365 | Path 5366 | Path 5367 | Path 5368 | Path 5369 | Path 5370 | 2030-vision | cb_LastOfferPresentationDate
+select itemsPerPage : 6=6 ; 12=12 ; 18=18 ; 24=24
+select TenderCategory : 0=&#x627;&#x644;&#x643;&#x644; ; 2=&#x627;&#x644;&#x645;&#x646;&#x627;&#x641;&#x633;&#x627;&#x62A; &#x627;&#x644;&#x646;&#x634;&#x637;&#x629; (&#x62A;&#x642;&#x62F;&#x64A;&#x645; &#x627;&#x644;&#x639;&#x631;&#x648;&#x636;) ; 8=&#x627;&#x644;&#x645;&#x646;&#x627;&#x641;&#x633;&#x627;&#x62A; &#x627;&#x644;&#x645;&#x646;&#x62A;&#x647;&#x64A;&#x629; (&#x627;&#x644;&#x643;&#x644;) ; 3=&emsp;&ensp; - &#x645;&#x631;&#x62D;&#x644;&#x629; &#x641;&#x62A;&#x62D; &#x627;&#x644;&#x639;&#x631;&#x648;&#x636; ; 4=&emsp;&ensp; - &#x645;&#x631;&#x62D;&#x644;&#x629; &#x641;&#x62D;&#x635; &#x627;&#x644;&#x639;&#x631;&#x648;&#x636; ; 5=&emsp;&ensp; - &#x645;&#x631;&#x62D;&#x644;&#x629; &#x627;&#x644;&#x62A;&#x631;&#x633;&#x64A;&#x629; ; 6=&emsp;&ensp; - &#x62A;&#x645; &#x627;&#x639;&#x644;&#x627;&#x646; &#x627;&#x644;&#x62A;&#x631;&#x633;&#x64A;&#x629;
+select TenderAreasIdString : item.id={{item.name}}
+select TenderActivityId : 0=--الرجاء الإختيار-- ; item.value={{item.text}}
+select subActivitiesList : 0=الرجاء اختيار نشاط المنافسة اولا ; item.value={{item.text}}
+select TenderTypeId : item.tenderTypeId={{item.tenderTypeName}}
+select agency : item.agencyCode={{item.nameArabic}}
+select ConditionaBookletRange : =--&#x627;&#x644;&#x631;&#x62C;&#x627;&#x621; &#x627;&#x644;&#x625;&#x62E;&#x62A;&#x64A;&#x627;&#x631;-- ; 0=&#x645;&#x62C;&#x627;&#x646;&#x627; ; 1=1 - 1,000 ; 2=1,001 - 10,000 ; 3=10,001 - 20,000 ; 4=20,001 - 40,000 ; 5=40,001 - 50,000 ; 6=> 50,000
+select PublishDateId : =--&#x627;&#x644;&#x631;&#x62C;&#x627;&#x621; &#x627;&#x644;&#x625;&#x62E;&#x62A;&#x64A;&#x627;&#x631;-- ; 1=&#x641;&#x649; &#x623;&#x649; &#x648;&#x642;&#x62A; ; 2=&#x645;&#x646;&#x630; &#x64A;&#x648;&#x645;&#x64A;&#x646; ; 3=&#x645;&#x646;&#x630; &#x623;&#x633;&#x628;&#x648;&#x639; ; 4=&#x645;&#x646;&#x630; &#x634;&#x647;&#x631; ; 5=&#x645;&#x646;&#x630; 3 &#x634;&#x647;&#x648;&#x631;
+tender urls: /Tender/AllTendersForVisitor | /Tender/GetSupplierInfoByCR/ | /Tender/AllSupplierTendersForVisitorAsync | /Tender/GetSubActivitiesAsync?mainAcivityId= | /Tender/DetailsTenderAnnouncement?STenderId= | /Tender/DetailsForVisitor?STenderId= | /Tender/GetAreasAsync | /Tender/GetMainActivitiesAsync | /Tender/GetAllAgenciesAsync
+=== 3) award html samples
+=== 4) announcement sources
+https://www.saudiexchange.sa/wps/portal/saudiexchange/newsandreports/issuer-news/issuer-announcements?locale=ar -> 403 text/html len 477
+  sample: <HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access "http&#58;&#47;&#47;www&#46;saudiexchange&#46;sa&#47;wps&#47;portal&#47;saudiexchange&#47;newsandreports&#47;issuer&#45;news&#47;issuer&#45;announcements&#63;" on this server.<P> Reference&#32;&#35;18&#46;c894d817&#46;1798016321&#46;e6c5ce2 <P>https&#58;&#47;&#47;errors&#46;edgesuite&#46;net&#47;18&#46;c894d817&#46;1798016321&#46;e6c5ce2</P> </BODY> </HTML> 
+https://www.saudiexchange.sa/wps/portal/saudiexchange/newsandreports/issuer-news/issuer-announcements?locale=en -> 403 text/html len 479
+  sample: <HTML><HEAD> <TITLE>Access Denied</TITLE> </HEAD><BODY> <H1>Access Denied</H1> You don't have permission to access "http&#58;&#47;&#47;www&#46;saudiexchange&#46;sa&#47;wps&#47;portal&#47;saudiexchange&#47;newsandreports&#47;issuer&#45;news&#47;issuer&#45;announcements&#63;" on this server.<P> Reference&#32;&#35;18&#46;d494d817&#46;1798016321&#46;3ef78c03 <P>https&#58;&#47;&#47;errors&#46;edgesuite&#46;net&#47;18&#46;d494d817&#46;1798016321&#46;3ef78c03</P> </BODY> </HTML> 
+https://news.google.com/rss/search?q=%D8%AA%D8%B9%D9%84%D9%86+%D8%B4%D8%B1%D9%83%D8%A9+%D8%AA%D8%B1%D8%B3%D9%8A%D8%A9&hl=ar&gl=SA&ceid=SA:ar -> 200 application/xml; charset=utf-8 len 142623
+  titles:
+   "تعلن شركة ترسية" - أخبار Google
+   أخبار Google
+   تعلن شركة إنمار للتطوير والاستثمار العقاري عن ترسية أعمال مشروع ذي إرث على تحالف تشارك فيه شركة TGCC للشرق الأوسط - مباشر
+   "طيبة" تُعلن ترسية أعمال المقاول الرئيسي لتنفيذ مشروع مبنى فندقي في الرياض بـ 377.5 مليون - صحيفة مال
+   "الخریف" تعلن ترسية عقد مع أمانة محافظة جدة بقيمة 89.39 مليون ريال - مباشر
+   اقتصادي / شركة الدرعية تُعلن ترسية عقود إنشائية بقيمة 2.729 مليار ريال لتطوير مشاريع الضيافة والمشاريع السكنية في ميدان الدرعية - وكالة الأنباء السعودية
+   الأسماك تعلن انتهاء مزاد بيع أرض مقر الشركة الرئيسي دون ترسية المزاد أو إتمام عملية البيع - Argaam
+   "إنمار" تعلن ترسية مشروع إنشائي فى الرياض بقيمة 3.69 مليار ريال - مباشر
+   "المصافي" تعلن ترسية مشروع على شركة تابعة بـ 33.5 مليون ريال - صحيفة مال
+   قو للاتصالات تعلن ترسية مشروع بقيمة 185.9 مليون ريال لتوريد وتركيب البنية التحتية لمركز بيانات مخصص للذكاء الاصطناعي - Argaam
+   "المعمر" تعلن ترسية مشروعاً مع "سدايا" بقيمة 220 مليون ريال - مباشر
+   "الأسماك" تعلن عدم ترسية مزاد بيع أرض مقر الشركة الرئيسي - صحيفة مال
+https://news.google.com/rss/search?q=%D8%AA%D8%B9%D9%84%D9%86+%D8%B4%D8%B1%D9%83%D8%A9+%D8%AA%D9%88%D9%82%D9%8A%D8%B9+%D8%B9%D9%82%D8%AF&hl=ar&gl=SA&ceid=SA:ar -> 200 application/xml; charset=utf-8 len 368501
+  titles:
+   "تعلن شركة توقيع عقد" - أخبار Google
+   أخبار Google
+   أسمنت الشرقية تعلن توقيع عقد بقيمة تقديرية 131 مليون ريال ضمن مشروع مترو الرياض - Argaam
+   تعلن شركة المتوسط والخليج للتأمين وإعادة التأمين التعاوني (ميدغلف) عن توقيع عقد مع السعودية للطاقة - مباشر
+   " أسمنت الجنوبية" تعلن عن توقيع عقد لتصدير 1.5 مليون طن كلنكر لدولة بنجلاديش - صحيفة مال
+   إعلان شركة كاتريون للتموين القابضة (الخطوط السعودية للتموين سابقاً) عن آخر التطورات المتعلقة بإعلان شركة كاتريون عن توقيع عقد مع شركة مجموعة الهناء التجارية - مباشر
+   تعلن شركة علم عن توقيع عقد مع وزارة الداخلية (طرف ذو علاقة) | مباشر - مباشر
+   إعلان الشركة العربية للتعهدات الفنية عن آخر التطورات بشأن عقد إنشاء وتشغيل اللوحات الإعلانية في مطار الملك خالد الدولي بمدينة الرياض - مباشر
+   إﻋﻼن ﺷﺮﻛﺔ اﻟﻜﺜﻴﺮي اﻟﻘﺎﺑﻀﺔ ﻋﻦ ﺗﻮﻗﻴﻊ ﺷﺮﻛﺘﻬﺎ اﻟﺘﺎﺑﻌﺔ ﺷﺮﻛﺔ ﻣﺴﺎﻧﺪة اﻹﻣﺪاد ﻋﻘﺪًا ﻣﻊ ﺷﺮﻛﺔ ﻣﺠﻤﻮﻋﺔ ﻃﻠﻌﺖ ﻣﺼﻄﻔﻰ ﻣﺴﻘﻂ ﻟﻠﺘﻄﻮﻳﺮ اﻟﻌﻘﺎري ﻓﻲ ﺳﻠﻄﻨﺔ ﻋُﻤﺎن | مباشر - مباشر
+   "أعيان العقارية" تكشف الأثر المالي لتوقيع عقد إدارة عقارات "شؤون القصر" - مباشر
+   تعلن الحفر العربية عن توقيع عقد طويل الأجل مع عمليات الخفجي المشتركة بقيمة 1.5 مليار ريال سعودي لتوفير منصتي خدمات بحرية ذاتية الدفع، لمدة 10 سنوات للمنصة الأولى و15 سنة للمنصة الثانية - مباشر
+   إعلان شركة الیمامة للصناعات الحدیدیة عن توقیع عقد لتورید ابراج حدیدیة مع شركة لارسن اند تبرو العربية السعودية - مباشر
+https://www.argaam.com/ar/company/companies-announcements -> 202 text/html; charset=UTF-8 len 0
+  sample: 
+https://www.argaam.com/ar/rss/ho-main-news?sectionid=1523 -> 202 text/html; charset=UTF-8 len 0
+  sample: 
